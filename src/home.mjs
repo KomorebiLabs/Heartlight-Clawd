@@ -69,6 +69,8 @@ const switches = {
   chimeEnabled: '整点报时（09:00–22:00）',
   claudeMinis: 'Claude 子代理空降迷你 Clawd',
   claudePermBubble: '桌面气泡批复 Claude 权限',
+  contextBloat: '上下文越长桌宠越吃撑（压缩变瘦）',
+  longTaskBubble: 'Claude 长任务完成播报（≥30秒）',
 }
 for (const [key, text] of Object.entries(switches)) {
   const label = document.createElement('label')

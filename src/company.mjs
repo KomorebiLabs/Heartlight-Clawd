@@ -5,6 +5,7 @@ import { inputLedgeFor } from './input-probe.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
+import { AgentTracker } from './agent-tracker.mjs'
 import { personaJobText, personaLine, landingLine } from './persona.mjs'
 import { Presence, quietViews } from './presence.mjs'
 import { Life, menu } from './life.mjs'
@@ -99,6 +100,7 @@ export class Company {
     this.journal = new Journal(journal)
     this.social = new Social(now, random, friendships, this.journal)
     this.ambient = new Ambient(now)
+    this.agentTracker = new AgentTracker()
     this.presence = new Presence()
     this.last = now
     this.setCount(counts.includes(main.count) ? main.count : 2, now)
@@ -300,10 +302,44 @@ export class Company {
       if (host && !this.social.pair) host.life.show('emo_nihao', '欢迎回来！', now, 4200)
     }
   }
+  syncBloat(now) {
+    for (const a of this.actors) {
+      a.bloat = this.agentTracker.bloatFor(a.life.sessions.keys(), now)
+    }
+  }
+  applyTrackerEvents(target, events, now) {
+    if (!target || !events?.length) return
+    const p = this.prefs
+    if (target.life.prefs.nap || p.focusEnd) return
+    const isSneki = target.life.prefs.persona === 'sneki'
+    for (const ev of events) {
+      if (ev.kind === 'bloatWarn' && p.contextBloat !== false) {
+        const text = isSneki
+          ? '嘶～上下文吃得好撑，该 /compact 瘦身啦！'
+          : '上下文快吃撑啦…要不要 /compact 一下？'
+        target.life.show('emo_dizzy', text, now, 4200)
+      } else if (ev.kind === 'compactRelief' && p.contextBloat !== false) {
+        const text = isSneki
+          ? '嘶～轻装上阵，瘦回雷蛇流线型！'
+          : '呼～压缩完瘦回苗条身材啦！'
+        target.life.show('emo_relieved', text, now, 4200)
+      } else if (ev.kind === 'longDone' && p.longTaskBubble !== false) {
+        target.life.show('code_passed', ev.summary, now, 8500)
+        target.cue = { kind: 'done', at: now }
+      }
+    }
+  }
   // Route concurrent coding-agent sessions across awake pets so multiple agents
   // and subagents work in parallel, while keeping single-session behavior on actors[0].
   signal(session, state, now, meta = {}) {
     if (!this.actors.length) return null
+    const trackerEvents =
+      state === 'subagent_stop' ? [] : this.agentTracker.record(session, state, now, meta)
+    const finish = (target, ownerForEvents = target) => {
+      this.applyTrackerEvents(ownerForEvents, trackerEvents, now)
+      this.syncBloat(now)
+      return target
+    }
     const pickPet = (exclude) => {
       const awake = this.actors.filter((a) => a !== exclude && !a.life.prefs.nap && !a.life.asleep)
       const fallback = this.actors.filter((a) => a !== exclude)
@@ -320,9 +356,9 @@ export class Company {
         const subKey = 'sub:' + (meta.subagent || session)
         const helper = this.actors.find((a) => a.life.sessions.has(subKey)) || pickPet(owner)
         helper.life.event(subKey, 'search', now)
-        return helper
+        return finish(helper, owner)
       }
-      return owner
+      return finish(owner)
     }
     if (state === 'subagent_stop') {
       const subKey = 'sub:' + (meta.subagent || session)
@@ -334,7 +370,7 @@ export class Company {
       }
       const owner = this.actors.find((a) => a.life.sessions.has(session))
       if (owner) owner.life.event(session, 'think', now)
-      return helper || owner || null
+      return finish(helper || owner || null, owner)
     }
     const existing = this.actors.find((a) => a.life.sessions.has(session))
     const trackError = () => {
@@ -354,7 +390,7 @@ export class Company {
         this.sessionStart.delete(session)
         if (!existing.life.sessions.size && !existing.life.prefs.nap && !this.prefs.focusEnd)
           existing.life.show('code_bye', personaJobText(existing.life.prefs, 'bye', '收工，拜拜～'), now, 4500)
-        return existing
+        return finish(existing)
       }
       existing.life.event(session, state, now)
       if (state === 'think' && existing.body.support?.kind === 'input' && !existing.body.motion && !existing.drag) {
@@ -385,16 +421,16 @@ export class Company {
         }
         this.sessionStart.set(session, now)
       }
-      return existing
+      return finish(existing)
     }
-    if (state === 'end') return null
+    if (state === 'end') return finish(null)
     const chosen = pickPet()
     if (!this.sessionStart.has(session)) this.sessionStart.set(session, now)
     chosen.life.event(session, state, now)
     if (state === 'permission' || state === 'done') chosen.cue = { kind: state, at: now }
     if (state === 'error' || state === 'limit') trackError()
     if (state === 'done') this.journal.recordVibe(now, { tasks: 1, minutes: 1 })
-    return chosen
+    return finish(chosen)
   }
   assign(a, plan, now) {
     if (a.duet) this.social.stop(now)
@@ -836,6 +872,11 @@ export class Company {
     const elapsed = now - this.last
     const dt = Math.min(0.05, elapsed / 1000)
     this.last = now
+    if (!this.lastTrackerCleanup || now - this.lastTrackerCleanup >= 30000) {
+      this.lastTrackerCleanup = now
+      this.agentTracker.cleanup(now)
+      this.syncBloat(now)
+    }
     const p = this.prefs
     while (this.anniversaries.length && now >= this.anniversaries[0].at) {
       const m = this.anniversaries.shift()
@@ -932,10 +973,14 @@ export class Company {
         } else event = body.advance(dt, now, now < a.skipLedge ? false : target)
       }
       if (event === 'perch') a.perchedAt = now
-      if (event === 'land' || event === 'perch' || event === 'bounce' || event === 'cling') {
+      if (event === 'land' || event === 'perch' || event === 'bounce' || event === 'cling' || event === 'roll') {
         a.touchdown = motion?.impact ?? 360
         a.touchdownAt = now
-        if (event !== 'cling') a.peakImpact = Math.max(a.peakImpact || 0, a.touchdown)
+        if (event === 'roll') {
+          a.peakImpact = 0
+        } else if (event !== 'cling') {
+          a.peakImpact = Math.max(a.peakImpact || 0, a.touchdown)
+        }
       }
       if ((event === 'land' || event === 'bounce') && (motion?.panic || a.touchdown > 640))
         this.ambient.queue('fall', a, now)

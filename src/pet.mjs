@@ -82,6 +82,10 @@ window.desk.onState((state) => {
   actor.classList.toggle('sneki', prefs.persona === 'sneki')
   actor.classList.toggle('cling-left', view.clingSide === 'left')
   actor.classList.toggle('cling-right', view.clingSide === 'right')
+  actor.classList.toggle('cling-ceiling', view.clingSide === 'ceiling')
+  const bloat = Math.max(0, Math.min(1, Number(state.bloat) || 0))
+  actor.style.setProperty('--bloat-x', (1 + bloat * 0.24).toFixed(3))
+  actor.style.setProperty('--bloat-y', (1 + bloat * 0.06).toFixed(3))
   $('spark').classList.toggle('sneki', prefs.persona === 'sneki')
   $('hearts').hidden = !view.hearts
   $('thinkDots').hidden = !state.thinking

@@ -98,6 +98,13 @@ function project(input, env = process.env) {
     const rawSub = input.agent_id || (id || 'local') + ':' + (input.agent_type || 'sub')
     out.subagent = hashTag(rawSub)
   }
+  if (
+    ['SessionStart', 'Stop', 'TaskCompleted'].includes(event) &&
+    typeof input.cwd === 'string' &&
+    input.cwd.trim()
+  ) {
+    out.folder = truncate(path.basename(input.cwd.trim()), 40)
+  }
   const entry = typeof env?.CLAUDE_CODE_ENTRYPOINT === 'string' ? env.CLAUDE_CODE_ENTRYPOINT.toLowerCase() : ''
   if (entry.includes('desktop') || entry.includes('app')) out.client = 'app'
   return out

@@ -273,6 +273,8 @@ export class PetWindows {
       !p.eco &&
       a.life.sessions.size > 0 &&
       ['think', 'plan', 'read', 'search', 'compact'].includes(a.view.kind)
+    const bloat =
+      !quiet && !p.eco && p.contextBloat !== false ? Math.round((a.bloat || 0) * 100) / 100 : 0
     const night = !!nightTheme
     force ||=
       entry.facing !== facing ||
@@ -283,12 +285,14 @@ export class PetWindows {
       entry.signalTone !== signalTone ||
       entry.shadow !== shadow ||
       entry.thinking !== thinking ||
+      entry.bloat !== bloat ||
       entry.night !== night
     entry.facing = facing
     entry.still = still
     entry.signalTone = signalTone
     entry.shadow = shadow
     entry.thinking = thinking
+    entry.bloat = bloat
     entry.night = night
     const layout = spriteBox(a.body)
     const changed = layout.size !== entry.layout?.size || layout.top !== entry.layout.top
@@ -352,6 +356,7 @@ export class PetWindows {
       signalTone,
       shadow,
       thinking,
+      bloat,
       still,
       member: a.id,
       prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco, persona, night },

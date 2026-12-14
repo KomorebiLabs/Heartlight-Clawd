@@ -27,6 +27,8 @@ export const switches = [
   'chimeEnabled',
   'claudeMinis',
   'claudePermBubble',
+  'contextBloat',
+  'longTaskBubble',
 ]
 export const ranges = {
   size: [64, 288],

@@ -100,7 +100,7 @@ function coast(b, m, dt, min, max) {
   m.vx *= -0.38
 }
 
-function touchdown(body, m, dt, hit) {
+function touchdown(body, m, dt, hit, now = 0) {
   const { b } = body
   const { min, max } = body.range
   const y = hit?.y ?? body.floor
@@ -108,6 +108,24 @@ function touchdown(body, m, dt, hit) {
   const contact = Math.min(dt, Math.max(0, (speed - m.vy) / 2400))
   m.impact = speed
   b.y = y
+  if (
+    !hit &&
+    m.allowCling &&
+    Math.abs(m.vx) >= 480 &&
+    Math.abs(m.vx) >= speed * 0.65 &&
+    speed < 1320
+  ) {
+    coast(b, m, contact, min, max)
+    body.motion = {
+      type: 'roll',
+      vx: m.vx * 0.72,
+      dir: Math.sign(m.vx) || 1,
+      angle: 0,
+      start: now,
+      impact: speed,
+    }
+    return 'roll'
+  }
   const spring = hit?.spring && speed > 300 && y > body.area.y + 24
   if (spring || (!hit && speed > 560 && y - body.area.y >= 3)) {
     coast(b, m, contact, min, max)
@@ -195,7 +213,7 @@ export class Body {
     this.fall(vx, vy)
     if (this.motion) {
       this.motion.releasedAt = now
-      if (Math.abs(vx) >= 720) this.motion.allowCling = true
+      if (Math.hypot(vx, vy) >= 680) this.motion.allowCling = true
     }
   }
   walk(x, speed = 85) {
@@ -281,6 +299,14 @@ export class Body {
         return 'perch'
       }
     } else if (m.type === 'cling') {
+      if (m.side === 'ceiling') {
+        b.y = this.area.y
+        if (now >= m.slideUntil) {
+          this.fall((m.vx || 0) * 0.22, 95)
+          return 'uncling'
+        }
+        return
+      }
       const { min, max } = this.range
       b.x = m.side === 'left' ? min : max
       if (now >= m.slideUntil) {
@@ -296,6 +322,24 @@ export class Body {
         }
       }
       return
+    } else if (m.type === 'roll') {
+      const { min, max } = this.range
+      const dir = Math.sign(m.vx) || m.dir || 1
+      const decel = 680 * dt
+      if (Math.abs(m.vx) <= decel) m.vx = 0
+      else m.vx -= dir * decel
+      b.x += m.vx * dt
+      if (b.x < min || b.x > max) {
+        b.x = clamp(b.x, min, max)
+        m.vx *= -0.45
+      }
+      b.y = this.floor
+      m.angle = (m.angle || 0) + m.vx * dt * 2.4
+      if (Math.abs(m.vx) <= 85 || now - m.start >= 1350) {
+        this.motion = null
+        return 'land'
+      }
+      return
     } else {
       const { min, max } = this.range
       const y = b.y + m.vy * dt + 1200 * dt * dt
@@ -305,10 +349,10 @@ export class Body {
           const xAt = (distance) => crossingX(this, distance)
           const roof = sweep(windows, b.y, y, xAt)
           const hit = sweep(this.bars, b.y, y, xAt, roof)
-          if (hit && hit.y < this.floor) return touchdown(this, m, dt, hit)
+          if (hit && hit.y < this.floor) return touchdown(this, m, dt, hit, now)
         }
       }
-      if (y >= this.floor && m.vy + 2400 * dt >= 0) return touchdown(this, m, dt)
+      if (y >= this.floor && m.vy + 2400 * dt >= 0) return touchdown(this, m, dt, null, now)
       if (m.allowCling && Math.abs(m.vx) >= 820 && y < this.floor - 48) {
         const nextX = b.x + m.vx * dt
         if (nextX < min || nextX > max) {
@@ -327,11 +371,24 @@ export class Body {
           return 'cling'
         }
       }
+      const preVy = m.vy
       coast(b, m, dt, min, max)
       b.y = y
       m.vy += 2400 * dt
       if (b.y < this.area.y) {
         b.y = this.area.y
+        if (m.allowCling && preVy <= -820) {
+          this.motion = {
+            type: 'cling',
+            side: 'ceiling',
+            start: now,
+            holdUntil: now + 1450,
+            slideUntil: now + 2150,
+            vx: m.vx,
+            impact: Math.abs(preVy),
+          }
+          return 'cling'
+        }
         m.vy = Math.abs(m.vy) * 0.25
       }
     }

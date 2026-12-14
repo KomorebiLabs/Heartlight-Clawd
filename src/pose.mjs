@@ -54,7 +54,12 @@ export function poses(actor, pose, idle, hat) {
     } else if (isIdle) image.removeAttribute('src')
     else if (shown?.asset !== view.asset) image.src = view.custom ? view.asset : '../' + view.asset
     shown = view
-    pose.style.transformOrigin = view.grip ? view.grip.x * 100 + '% ' + view.grip.y * 100 + '%' : ''
+    pose.style.transformOrigin = view.rollAngle
+      ? '50% 58%'
+      : view.grip
+        ? view.grip.x * 100 + '% ' + view.grip.y * 100 + '%'
+        : ''
+    pose.style.transition = view.rollAngle ? 'none' : ''
     idle.hidden = !isIdle
     image.hidden = isIdle
     image.classList.toggle('left', (!view.custom || !!view.canFlip) && facing < 0)
@@ -69,7 +74,13 @@ export function poses(actor, pose, idle, hat) {
     image.classList.toggle('sway', view.gait === 'sway')
     image.classList.toggle('slither', view.gait === 'slither')
     image.classList.toggle('breathing', !!view.custom && view.id === 'idle' && !view.gait)
-    pose.style.rotate = !actor.classList.contains('resting') && view.lean ? view.lean * 9 + 'deg' : ''
+    pose.style.rotate = !actor.classList.contains('resting')
+      ? view.rollAngle
+        ? view.rollAngle + 'deg'
+        : view.lean
+          ? view.lean * 9 + 'deg'
+          : ''
+      : ''
     hat.hidden = !isIdle || !prefs.hat
     if (!hat.hidden && hat.getAttribute('src') !== '../assets/' + prefs.hat + '.svg')
       hat.src = '../assets/' + prefs.hat + '.svg'

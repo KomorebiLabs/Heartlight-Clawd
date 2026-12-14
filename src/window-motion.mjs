@@ -134,11 +134,28 @@ export function windowPose(a, now) {
   const { body } = a
   const m = body.motion
   if (m?.type === 'cling') {
+    const isSneki = a.life.prefs.persona === 'sneki'
+    const text =
+      m.side === 'ceiling'
+        ? isSneki
+          ? '嘶！倒挂天花板，酷吧！'
+          : '倒挂在天花板啦！'
+        : isSneki
+          ? '啪嘶！贴在墙上啦！'
+          : '啪叽！贴住啦！'
     return {
       id: 'drag',
-      text: a.life.prefs.persona === 'sneki' ? '啪嘶！贴在墙上啦！' : '啪叽！贴住啦！',
+      text,
       edgeAction: 'hang',
       clingSide: m.side,
+    }
+  }
+  if (m?.type === 'roll') {
+    return {
+      id: 'drag',
+      text: '',
+      edgeAction: 'jump',
+      rollAngle: Math.round(m.angle || 0),
     }
   }
   if (m?.type === 'climb') {

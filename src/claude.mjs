@@ -118,6 +118,7 @@ export function integration(data, exe, onEvent, options = {}) {
         const meta = {}
         if (/^[a-f0-9]{16}$/.test(msg.subagent)) meta.subagent = msg.subagent
         if (msg.client === 'app') meta.client = 'app'
+        if (typeof msg.folder === 'string' && msg.folder.trim()) meta.folder = msg.folder.trim().slice(0, 40)
 
         if (msg.ask === true && msg.state === 'permission') {
           onEvent(msg.session, 'permission', meta)

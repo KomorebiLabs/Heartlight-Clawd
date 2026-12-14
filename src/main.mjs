@@ -988,17 +988,23 @@ async function action(name, value, source = active()) {
       }
       break
     }
-    case 'demo':
+    case 'demo': {
+      const now = Date.now()
       if (value === 'end') {
         life.sessions.delete('demo')
-        minis.clear(Date.now())
+        company.agentTracker.record('demo', 'end', now)
+        company.syncBloat(now)
+        minis.clear(now)
         permWin.remove('demo-perm')
       } else {
         life.reaction = null
         life.prefs.nap = false
-        life.event('demo', value, Date.now())
-        if (value === 'done') source.cue = { kind: 'done', at: Date.now() }
-        if (value === 'subagent' && p.claudeMinis !== false) minis.spawn('demo-sub-' + Date.now(), source, Date.now())
+        life.event('demo', value, now)
+        const evs = company.agentTracker.record('demo', value, now, { folder: 'Komorebi-Clawd' })
+        company.applyTrackerEvents(source, evs, now)
+        company.syncBloat(now)
+        if (value === 'done') source.cue = { kind: 'done', at: now }
+        if (value === 'subagent' && p.claudeMinis !== false) minis.spawn('demo-sub-' + now, source, now)
         if (value === 'permission' && p.claudePermBubble !== false) {
           permWin.push({
             id: 'demo-perm',
@@ -1010,12 +1016,15 @@ async function action(name, value, source = active()) {
         }
       }
       break
+    }
     case 'link': {
       try {
         if (value) clipboard.writeText(claude.enable())
         else {
           claude.disable()
           for (const a of company.actors) a.life.sessions.clear()
+          company.agentTracker.clear()
+          company.syncBloat(Date.now())
         }
         p.linked = !!value
       } catch (error) {
@@ -1037,6 +1046,8 @@ async function action(name, value, source = active()) {
         } else {
           claude.disableGlobal()
           for (const a of company.actors) a.life.sessions.clear()
+          company.agentTracker.clear()
+          company.syncBloat(Date.now())
           p.linked = false
           result = '已清理全局钩子并关闭联动，原有其他 Claude 配置完整保留。'
         }
