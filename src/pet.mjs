@@ -34,6 +34,9 @@ window.desk.onState((state) => {
   const aura = $('aura')
   aura.hidden = !state.signalTone
   aura.className = state.signalTone || ''
+  const shadow = $('shadow')
+  shadow.hidden = state.shadow === 'none'
+  shadow.classList.toggle('air', state.shadow === 'air')
   stage.show(state)
 })
 window.desk.onLook((x, y) => {

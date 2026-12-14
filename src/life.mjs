@@ -49,6 +49,8 @@ export const defaults = {
   sound: false,
   linked: false,
   dark: false,
+  theme: 'auto',
+  careMode: 'gentle',
   hat: '',
   nap: false,
   mini: false,
@@ -195,6 +197,14 @@ export class Life {
       this.routine = { ...this.routine, until: this.routine.until + delay }
       this.next += delay
     } else this.next = this.reaction.until + 12000
+  }
+  showCare(id, text, now, tag = '暖心小叮嘱', duration = 9000) {
+    const safeId = this.items.has(id) ? id : 'emo_lovestruck'
+    this.show(safeId, text, now, duration)
+    if (this.reaction) {
+      this.reaction.care = true
+      this.reaction.careTag = tag
+    }
   }
   interact(action, value, now) {
     const p = this.prefs

@@ -12,11 +12,11 @@
   </head>
   <body>
     <header>
-      <img src="../assets/32x32.png" /><b>木漏日</b><span>Komorebi Clawd</span>
+      <img id="brandAvatar" src="../assets/32x32.png" alt="" /><b>木漏日</b><span>Komorebi Clawd</span>
       <div class="fill"></div>
       <button id="openJournal" title="生活日记" data-icon="book"></button>
-      <button id="more" title="桌宠菜单" data-icon="menu"></button
-      ><button id="close" title="收起小屋" data-icon="close"></button>
+      <button id="more" title="桌宠菜单" data-icon="menu"></button>
+      <button id="close" title="收起小屋" data-icon="close"></button>
     </header>
     <main>
       <section id="home">
@@ -55,6 +55,15 @@
             <option value="45">45 分钟</option>
           </select>
           <button id="focus" class="primary">开始</button>
+        </div>
+        <div id="careCard">
+          <div class="row careHead">
+            <span id="careTitle">♥ 暖心小叮嘱</span>
+            <small id="careBadge" class="muted">内置暖心库</small>
+            <div class="fill"></div>
+            <button id="careNow" type="button">✨ 听一句</button>
+          </div>
+          <p id="careText">累的时候就停下来喝口水，Clawd 和 Sneki 一直在桌角陪着你。</p>
         </div>
         <div id="answer">试试轻点我的手、头和肚子吧。</div>
         <form id="chat" class="row">
@@ -313,6 +322,55 @@
             /><select id="ruleMode"></select>
           </div>
           <button id="addRule">添加时段</button>
+        </details>
+        <div class="row size">
+          <b>小屋与气泡外观</b
+          ><select data-key="theme" aria-label="外观主题">
+            <option value="auto">深夜自动暖夜（20:00–06:00）</option>
+            <option value="system">跟随系统外观</option>
+            <option value="light">暖纸日间</option>
+            <option value="dark">暖夜书房</option>
+          </select>
+        </div>
+        <div class="row size">
+          <b>主动关心频率</b
+          ><select data-key="careMode" aria-label="主动关心频率">
+            <option value="gentle">温和关心（约 45 分钟）</option>
+            <option value="warm">热情关心（约 25 分钟）</option>
+            <option value="off">关闭主动关心</option>
+          </select>
+        </div>
+        <details id="carePanel">
+          <summary>暖心话与自定义 LLM <small id="llmState"></small></summary>
+          <p class="muted">
+            默认完全离线使用内置暖心语料库（含早安热饮、午饭提醒、周五彩蛋与深夜护眼）。如需更灵动的关心和对话，可自配任意 OpenAI 兼容 API（如 DeepSeek / OpenAI / Ollama）；密钥仅保存在本机，不会随存档导出，断网自动回退内置库。
+          </p>
+          <label class="row">
+            <span>启用自定义 LLM 生成关心与回复</span>
+            <input type="checkbox" id="llmEnabled" />
+          </label>
+          <label class="row">
+            <span>API 地址</span>
+            <input id="llmUrl" placeholder="https://api.deepseek.com/v1" autocomplete="off" />
+          </label>
+          <label class="row">
+            <span>模型名</span>
+            <input id="llmModel" placeholder="deepseek-chat / gpt-4o-mini" autocomplete="off" />
+          </label>
+          <label class="row">
+            <span>API Key</span>
+            <input id="llmKey" type="password" placeholder="留空保持已保存密钥" autocomplete="off" />
+          </label>
+          <label class="row">
+            <span>叮嘱风格</span>
+            <input id="llmHint" maxlength="120" placeholder="可选，如：多提醒喝水和护眼" />
+          </label>
+          <div class="row">
+            <button id="llmSave" type="button" class="primary">保存配置</button>
+            <button id="llmTest" type="button">测试连接</button>
+            <button id="llmClearKey" type="button">清空密钥</button>
+          </div>
+          <p class="muted" id="llmNotice" role="status"></p>
         </details>
         <div id="switches"></div>
         <p class="muted" id="platform"></p>

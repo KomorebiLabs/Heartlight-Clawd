@@ -85,6 +85,26 @@
         color: #44d62c;
         text-shadow: 0 0 6px #44d62c88, 1px 1px #111;
       }
+      #shadow {
+        position: absolute;
+        left: 22%;
+        width: 56%;
+        bottom: 5.5%;
+        height: 7%;
+        border-radius: 50%;
+        background: radial-gradient(ellipse at center, rgba(24, 18, 14, 0.28) 0%, rgba(24, 18, 14, 0.08) 58%, transparent 78%);
+        transform-origin: center;
+        transition:
+          opacity 140ms ease-out,
+          transform 140ms ease-out;
+      }
+      #shadow.air {
+        opacity: 0.24;
+        transform: scale(0.62, 0.72);
+      }
+      .resting #shadow {
+        transition: none;
+      }
       #aura {
         position: absolute;
         left: 28%;
@@ -192,6 +212,72 @@
         border-bottom: 1.5px solid #644839;
         border-right: 1.5px solid #644839;
       }
+      #talk.night {
+        color: #f4eadb;
+        background: rgba(31, 27, 25, 0.93);
+        border-color: #6d5949;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+      }
+      #talk.night::after {
+        background: #1f1b19;
+        border-bottom-color: #6d5949;
+        border-right-color: #6d5949;
+      }
+      #talk.sneki {
+        border-color: #3d7c34;
+      }
+      #talk.sneki::after {
+        border-bottom-color: #3d7c34;
+        border-right-color: #3d7c34;
+      }
+      #talk.night.sneki {
+        border-color: #44d62c88;
+        box-shadow:
+          0 4px 12px rgba(0, 0, 0, 0.38),
+          0 0 8px rgba(68, 214, 44, 0.16);
+      }
+      #talk.night.sneki::after {
+        border-bottom-color: #44d62c88;
+        border-right-color: #44d62c88;
+      }
+      #talk.care {
+        max-width: 96%;
+        padding: 9px 13px;
+        border-color: #d97a54;
+        box-shadow:
+          0 4px 14px rgba(185, 78, 52, 0.2),
+          0 0 0 2px rgba(251, 225, 206, 0.65);
+      }
+      #talk.care::before {
+        content: '♥ ' attr(data-tag);
+        display: block;
+        font-size: 10px;
+        line-height: 12px;
+        letter-spacing: 0.4px;
+        color: #b94e34;
+        margin-bottom: 2px;
+      }
+      #talk.care.night {
+        border-color: #e48e66;
+        box-shadow:
+          0 5px 16px rgba(0, 0, 0, 0.44),
+          0 0 10px rgba(228, 142, 102, 0.22);
+      }
+      #talk.care.night::before {
+        color: #f4a27d;
+      }
+      #talk.care.sneki {
+        border-color: #44d62c;
+        box-shadow:
+          0 4px 14px rgba(68, 214, 44, 0.2),
+          0 0 0 2px rgba(68, 214, 44, 0.18);
+      }
+      #talk.care.sneki::before {
+        color: #2f9e20;
+      }
+      #talk.care.night.sneki::before {
+        color: #62ef4b;
+      }
       [hidden] {
         display: none !important;
       }
@@ -271,6 +357,7 @@
     <main>
       <div id="talk" hidden></div>
       <div id="actor">
+        <div id="shadow"></div>
         <div id="pose">
           <div id="still"></div>
           <img id="hat" hidden /><img id="art" hidden />

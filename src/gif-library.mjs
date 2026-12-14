@@ -4,6 +4,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expression, gifSlot, gifSlots, gifIds, gaits } from './gif-slots.mjs'
+import { traits } from './temper.mjs'
 
 const validKey = (key) => typeof key === 'string' && /^[0-9a-f]{64}$/.test(key)
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -148,6 +149,7 @@ export class GifLibrary {
       gifSet,
       gifFlip,
       persona: typeof pack.persona === 'string' && pack.persona.trim() ? pack.persona.trim() : null,
+      trait: typeof pack.trait === 'string' && Object.hasOwn(traits, pack.trait) ? pack.trait : null,
       name: typeof pack.name === 'string' && pack.name.trim() ? pack.name.trim().slice(0, 16) : null,
       gait: Object.hasOwn(gaits, pack.gait) ? pack.gait : 'smooth',
       gifScale:
@@ -180,6 +182,7 @@ export function scanPartnerPacks(baseDir) {
         id: String(parsed.id || entry.name),
         name: String(parsed.name || entry.name).slice(0, 16),
         persona: typeof parsed.persona === 'string' ? parsed.persona.trim() : null,
+        trait: typeof parsed.trait === 'string' && Object.hasOwn(traits, parsed.trait) ? parsed.trait : null,
         label: String(parsed.label || parsed.name || entry.name),
         gait: Object.hasOwn(gaits, parsed.gait) ? parsed.gait : 'smooth',
         gifScale:

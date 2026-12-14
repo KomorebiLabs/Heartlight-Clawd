@@ -75,6 +75,11 @@ export function poses(actor, pose, idle, hat) {
       hat.src = '../assets/' + prefs.hat + '.svg'
     const talk = document.getElementById('talk')
     talk.hidden = prefs.quiet || !view.text || layout.top < 60
+    talk.classList.toggle('night', !!prefs.night)
+    talk.classList.toggle('sneki', prefs.persona === 'sneki')
+    talk.classList.toggle('care', !!view.care)
+    if (view.care) talk.dataset.tag = view.careTag || '暖心小叮嘱'
+    else delete talk.dataset.tag
     talk.textContent = view.text
   }
   async function change(view) {

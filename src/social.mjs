@@ -3,6 +3,7 @@ import { gatherings, causes, Friendships } from './gatherings.mjs'
 import { Relay, toys } from './playground.mjs'
 import { replies } from './stories.mjs'
 import { duets, chooseDuet } from './duets.mjs'
+import { isFridayAfternoon } from './care.mjs'
 import { Invitation, proposer } from './invitation.mjs'
 export const scenes = Object.values(duets)
 
@@ -91,7 +92,11 @@ export class Social {
     if (!pending && !host && this.round % 3 === 2) {
       const lead = pairs[0][0],
         mind = lead.life.mind
-      const kind = mind.trait === 'imp' ? 'prank' : p.autoToys && winner(mind.m.toys)
+      const kind = isFridayAfternoon(now)
+        ? 'friday'
+        : mind.trait === 'imp'
+          ? 'prank'
+          : p.autoToys && winner(mind.m.toys)
       if (
         kind &&
         pairs[0].every((a) => !a.life.routine?.theme && !a.life.mind.need) &&

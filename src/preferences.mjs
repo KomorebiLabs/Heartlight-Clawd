@@ -38,6 +38,8 @@ export function allowed(key, value) {
   }
   if (key === 'initial') return value === 'last' || Object.hasOwn(modes, value)
   if (key === 'fullAction') return ['rest', 'hide'].includes(value)
+  if (key === 'theme') return ['auto', 'system', 'light', 'dark'].includes(value)
+  if (key === 'careMode') return ['off', 'gentle', 'warm'].includes(value)
   if (key === 'calendar')
     return (
       Array.isArray(value) &&
@@ -75,6 +77,8 @@ export function readBackup(text, catalog) {
   if (!validJournal(home.journal)) throw Error('生活日记格式无效。')
   for (const key of [...Object.keys(ranges), 'initial', 'rooms', 'calendar', 'fullAction'])
     if (!allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
+  for (const key of ['theme', 'careMode'])
+    if (home[key] !== undefined && !allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
   for (const a of [home, ...home.companions]) {
     if (
       !Object.hasOwn(traits, a.trait ?? 'natural') ||

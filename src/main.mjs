@@ -24,6 +24,8 @@ import {
   dialog,
   clipboard,
   nativeImage,
+  nativeTheme,
+  safeStorage,
 } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -34,19 +36,20 @@ import { GifLibrary, scanPartnerPacks } from './gif-library.mjs'
 import { gifSlots, gaits } from './gif-slots.mjs'
 import { ToyWindow } from './toy-window.mjs'
 import { modes, plans } from './presence.mjs'
-import { toys } from './playground.mjs'
-import { gatherings } from './gatherings.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
 import { hats, snacks } from './life.mjs'
 import { panelPosition } from './geometry.mjs'
 import { integration } from './claude.mjs'
+import { CareEngine, LlmConfigStore, resolveTheme } from './care.mjs'
+import { buildTrayMenu } from './tray-menu.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const src = path.join(root, 'src')
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/catalog.json')))
 const data = app.getPath('userData')
 const file = path.join(data, 'home.json')
-let company, panel, tray, claude, saveTimer, frameTimer, readWindow
+let company, panel, tray, claude, care, llmStore, saveTimer, frameTimer, readWindow
+let careTurn = 0
 let hiddenSince,
   lastTick = 0
 let displays = [],
@@ -183,9 +186,11 @@ function refresh(force = false, readyActor) {
     later()
   lastJournal = company.journal.revision
   lastFriend = social.change
+  const nightTheme = resolveTheme(p.theme, now, nativeTheme.shouldUseDarkColors) === 'dark'
   if (!hide) {
     const viewPrefs = runtimePrefs(p)
-    for (const a of company.actors) pets.render(a, viewPrefs, a === readyActor, presence.parked, presence.calm)
+    for (const a of company.actors)
+      pets.render(a, viewPrefs, a === readyActor, presence.parked, presence.calm, nightTheme)
   }
   if (force || now - lastDecor > 1000 || presence.parked !== decor.parked) {
     decor.parked = presence.parked
@@ -210,6 +215,8 @@ function refresh(force = false, readyActor) {
       social.change,
       lastJournal,
       activeSessions,
+      nightTheme,
+      care?.latest?.at || 0,
     ])
     if (force || lastPanel !== key || (inspect && now - lastInspect > 900)) {
       lastInspect = now
@@ -228,9 +235,20 @@ function refresh(force = false, readyActor) {
         gait: personal.gait ?? 'smooth',
         memory: personal.memory,
       }
+      const memberArt = {}
+      for (const m of company.actors) {
+        const idleKey = gifs.available(m.life.prefs.gifSet?.idle)[0]
+        const url = idleKey && gifs.info(idleKey)?.url
+        if (url) memberArt[m.id] = url
+      }
       const companion = social.friends.companion(a, company.actors)
       panel.webContents.send('state', {
         journalRevision: lastJournal,
+        resolvedTheme: nightTheme ? 'dark' : 'light',
+        careLatest: care?.latest || null,
+        llm: llmStore?.publicView() || null,
+        memberArt,
+        avatar: memberArt[a.id] || null,
         gifCounts: personal.gifSet
           ? Object.fromEntries(
               Object.entries(personal.gifSet).map(([slot, value]) => [slot, gifs.available(value).length]),
@@ -331,6 +349,15 @@ function frame() {
   // Keep hit testing responsive without running the whole world on every poll.
   if (moving() || pets.hidden || now - lastTick >= interval) refresh()
   else trackCursor(now, false)
+  const quietNow =
+    pets.hidden ||
+    p.paused ||
+    company.presence.parked ||
+    company.presence.calm ||
+    company.fullscreen ||
+    !!company.social.pair
+  const dueCare = care?.due(now, p, quietNow)
+  if (dueCare) triggerCare(dueCare).catch(() => {})
   const still = now - company.cursorSince > 1200 && !company.actors.some((a) => a.drag)
   frameTimer = setTimeout(frame, delays(p, moving(), pets.hidden, still, onBattery))
 }
@@ -352,12 +379,13 @@ function openPanel() {
     width,
     height,
   )
+  const night = resolveTheme(company.prefs.theme, Date.now(), nativeTheme.shouldUseDarkColors) === 'dark'
   panel = new BrowserWindow({
     ...options,
     width,
     height,
     ...pos,
-    backgroundColor: '#faf7f0',
+    backgroundColor: night ? '#1d1a18' : '#faf7f0',
     title: '木漏日 · Clawd',
   })
   panel.setMenu(null)
@@ -437,74 +465,50 @@ function change(key, value) {
   }
 }
 function menu() {
-  const p = company.prefs,
-    life = active().life
-  const run = (label, name, value) => ({ label, click: () => action(name, value) })
-  const check = (label, key) => ({
-    label,
-    type: 'checkbox',
-    checked: p[key],
-    click: () => action('setting', [key, !p[key]]),
+  return buildTrayMenu({
+    Menu,
+    company,
+    active,
+    pets,
+    counts,
+    action,
+    openPanel,
+    visible,
+    quit: () => app.quit(),
   })
-  return Menu.buildFromTemplate([
-    { label: '打开小屋  ·  ' + life.prefs.name, click: openPanel },
-    { type: 'separator' },
-    {
-      label: '桌宠数量',
-      submenu: counts.map((n) => ({
-        type: 'radio',
-        label: n + ' 只',
-        checked: p.count === n,
-        click: () => action('setting', ['count', n]),
-      })),
-    },
-    {
-      label: '陪伴方式',
-      submenu: Object.entries(modes).map(([id, label]) => ({
-        type: 'radio',
-        label,
-        checked: id === p.mode,
-        click: () => action('setting', ['mode', id]),
-      })),
-    },
-    {
-      label: '单独安排 · ' + life.prefs.name,
-      submenu: Object.entries(plans).map(([id, label]) => ({
-        type: 'radio',
-        label,
-        checked: id === life.prefs.plan,
-        click: () => action('setting', ['plan', id]),
-      })),
-    },
-    {
-      label: '桌面游乐场',
-      submenu: [
-        ...Object.entries(toys).map(([id, label]) => run(label, 'activity', id)),
-        { type: 'separator' },
-        ...Object.entries(gatherings).map(([id, [label]]) => run(label, 'activity', id)),
-        { type: 'separator' },
-        run('结束活动', 'activity', 'stop'),
-      ],
-    },
-    { label: '一起玩', enabled: p.count > 1, click: () => action('invite') },
-    run('喂点好吃的', 'feed'),
-    run('来一首', 'music'),
-    run('随机变身', 'surprise'),
-    run(life.asleep ? '睡醒啦' : '打个盹', 'nap'),
-    { type: 'separator' },
-    check('键鼠穿透', 'pass'),
-    check('暂停自主活动', 'paused'),
-    check('显示家具', 'decor'),
-    check('重力与抛接', 'gravity'),
-    check('自由散步', 'roam'),
-    check('迷你模式', 'mini'),
-    check('保持置顶', 'top'),
-    check('关闭气泡与声音', 'quiet'),
-    { type: 'separator' },
-    { label: !pets.hidden ? '暂时隐藏' : '显示桌宠', click: () => visible(pets.hidden) },
-    run('回到主屏', 'reset'),
-    { label: '退出', click: () => app.quit() },
-  ])
+}
+async function triggerCare({ actor, scene, ritual = false, manual = false } = {}) {
+  if (!care || care.busy) return null
+  const p = company.prefs
+  const now = Date.now()
+  const awake = company.actors.filter((a) => !a.life.asleep && !a.drag && !a.duet)
+  const target =
+    actor && (!actor.life.asleep || manual)
+      ? actor
+      : awake.length
+        ? awake[careTurn++ % awake.length]
+        : active()
+  if (!target) return null
+  care.busy = true
+  try {
+    const entry = await care.generate({
+      scene,
+      ritual,
+      persona: target.life.prefs.persona || 'clawd',
+      name: target.life.prefs.name,
+      owner: p.owner,
+      now,
+    })
+    if (manual) target.life.prefs.nap = false
+    if (!pets.hidden || manual) {
+      target.life.showCare(entry.action, entry.text, Date.now(), entry.title)
+    }
+    care.scheduleNext(Date.now(), p.careMode || 'gentle')
+    refresh(true)
+    return entry
+  } finally {
+    care.busy = false
+  }
 }
 async function applyGifPack({ member, packId, add }) {
   const pack = partnerPacks().find((p) => p.id === packId)
@@ -531,6 +535,7 @@ async function applyGifPack({ member, packId, add }) {
   target.life.prefs.gifSet = loaded.gifSet
   target.life.prefs.gifFlip = loaded.gifFlip
   target.life.prefs.persona = loaded.persona
+  if (loaded.trait) target.life.prefs.trait = loaded.trait
   target.life.prefs.gait = loaded.gait
   target.life.prefs.gifScale = loaded.gifScale
   const defaultNames = new Set(['Clawd', '栗子', '团子', '可可', '布丁'])
@@ -741,13 +746,59 @@ async function action(name, value, source = active()) {
       result = pet.life.prefs.name + ' 接住了！'
       break
     }
+    case 'careNow': {
+      if (pets.hidden) visible(true)
+      const entry = await triggerCare({ actor: source, manual: true })
+      return entry
+    }
+    case 'llmSave': {
+      try {
+        const view = llmStore.save(value || {})
+        refresh(true)
+        return { ok: true, llm: view, detail: '配置已安全保存到本机（不会随存档导出）。' }
+      } catch (error) {
+        return { ok: false, detail: error.message }
+      }
+    }
+    case 'llmTest': {
+      try {
+        const reply = await care.testConnection(source.life.prefs.persona || 'clawd', p.owner)
+        return { ok: true, detail: '连接成功！试答：「' + reply + '」' }
+      } catch (error) {
+        return { ok: false, detail: '连接失败（已保留内置暖心库回退）：' + error.message }
+      }
+    }
+    case 'chat': {
+      if (pets.hidden) visible(true)
+      const now = Date.now()
+      const localReply = company.interact(source, 'chat', value, now)
+      if (llmStore?.config?.enabled && llmStore.config.baseUrl && llmStore.config.model) {
+        try {
+          const entry = await care.generate({
+            persona: source.life.prefs.persona || 'clawd',
+            name: source.life.prefs.name,
+            owner: p.owner,
+            now,
+            userMessage: value,
+          })
+          if (entry.source === 'llm') {
+            source.life.showCare(source.life.reaction?.id || entry.action, entry.text, Date.now(), '暖心回复')
+            result = entry.text
+          } else result = localReply
+        } catch {
+          result = localReply
+        }
+      } else {
+        result = localReply
+      }
+      break
+    }
     case 'invite':
     case 'tap':
     case 'feed':
     case 'music':
     case 'surprise':
     case 'play':
-    case 'chat':
     case 'nap':
     case 'land':
     case 'focus':
@@ -782,7 +833,10 @@ async function start() {
   if (saved.initial && saved.initial !== 'last') saved.mode = saved.initial
   saved.paused = false
   login = loginSetting()
+  llmStore = new LlmConfigStore(path.join(data, 'llm.json'), safeStorage)
+  care = new CareEngine(llmStore)
   company = new Company(catalog, saved, areaFor, Date.now())
+  nativeTheme.on('updated', () => refresh(true))
   const p = company.prefs
   company.neighbour = (area) => {
     const d = displays.find(
@@ -850,7 +904,14 @@ async function start() {
       info.ink = ink
       for (const [a, entry] of pets.entries)
         if (entry.gifKey === value.key)
-          pets.render(a, runtimePrefs(company.prefs), true, company.presence.parked, company.presence.calm)
+          pets.render(
+            a,
+            runtimePrefs(company.prefs),
+            true,
+            company.presence.parked,
+            company.presence.calm,
+            resolveTheme(company.prefs.theme, Date.now(), nativeTheme.shouldUseDarkColors) === 'dark',
+          )
       return
     }
     if (name === 'gif') return event.sender === panel?.webContents ? changeGif(value) : undefined

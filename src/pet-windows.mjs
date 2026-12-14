@@ -171,7 +171,7 @@ export class PetWindows {
   top(on) {
     for (const { win } of this.entries.values()) win.setAlwaysOnTop(on, 'floating')
   }
-  render(a, p, force, parked, calm = parked) {
+  render(a, p, force, parked, calm = parked, nightTheme = false) {
     const entry = this.entries.get(a)
     if (!entry) return // The requested child is still loading.
     const { win, last } = entry
@@ -230,16 +230,24 @@ export class PetWindows {
     if (rawCue) entry.cueAt = a.cue.at
     const cue = quiet ? null : rawCue
     const signalTone = !quiet && a.life.sessions.size > 0 && a.view.kind ? signalToneFor(a.view.kind) : ''
+    const edgeHidden = !!(a.view.peek || a.view.sidePeek || a.view.conceal || m?.type === 'climb')
+    const airborne = !!(a.drag || m?.type === 'air' || m?.type === 'hop' || m?.type === 'travel')
+    const shadow = edgeHidden ? 'none' : airborne ? 'air' : 'ground'
+    const night = !!nightTheme
     force ||=
       entry.facing !== facing ||
       entry.still !== still ||
       !!impact ||
       launch ||
       !!cue ||
-      entry.signalTone !== signalTone
+      entry.signalTone !== signalTone ||
+      entry.shadow !== shadow ||
+      entry.night !== night
     entry.facing = facing
     entry.still = still
     entry.signalTone = signalTone
+    entry.shadow = shadow
+    entry.night = night
     const layout = spriteBox(a.body)
     const changed = layout.size !== entry.layout?.size || layout.top !== entry.layout.top
     entry.layout = layout
@@ -292,9 +300,10 @@ export class PetWindows {
       launch,
       cue,
       signalTone,
+      shadow,
       still,
       member: a.id,
-      prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco, persona },
+      prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco, persona, night },
       view,
     })
   }

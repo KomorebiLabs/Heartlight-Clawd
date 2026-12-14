@@ -94,7 +94,13 @@ header {
 }
 header img {
   width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 6px;
   image-rendering: pixelated;
+}
+header img.custom {
+  image-rendering: auto;
 }
 header span {
   font: 600 12px system-ui;
@@ -763,4 +769,139 @@ details input {
 }
 #notice {
   max-width: 145px;
+}
+#careCard {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #fff8ef, #fdf2e6);
+  border: 1px solid #eed6c0;
+}
+#careCard.sneki {
+  background: linear-gradient(120deg, #f3faf1, #f9f7ee);
+  border-color: #cde6c7;
+}
+.careHead {
+  margin-bottom: 5px;
+}
+#careTitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+#careCard.sneki #careTitle {
+  color: #2f8b23;
+}
+#careNow {
+  padding: 3px 9px;
+  font-size: 12px;
+  border-radius: 99px;
+}
+#careText {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+#carePanel label.row {
+  margin-top: 7px;
+  font-size: 13px;
+}
+#carePanel label.row input:not([type='checkbox']) {
+  width: 66%;
+  padding: 5px 9px;
+  font-size: 12.5px;
+}
+#carePanel .row:has(#llmSave) {
+  margin-top: 9px;
+}
+#carePanel #llmNotice {
+  margin-top: 6px;
+}
+
+/* Warm Night Study Theme */
+body[data-theme='dark'] {
+  --paper: #1d1a18;
+  --ink: #efe6d8;
+  --muted: #aa9e8e;
+  --line: #3a332d;
+  --accent: #df7455;
+  --peach: #3b2922;
+  --mint: #213427;
+}
+body[data-theme='dark'] button,
+body[data-theme='dark'] input,
+body[data-theme='dark'] select {
+  background: #272320;
+  border-color: var(--line);
+  color: var(--ink);
+}
+body[data-theme='dark'] button:hover {
+  background: #332d28;
+}
+body[data-theme='dark'] button.primary {
+  background: var(--accent);
+  color: #fff9f5;
+  border-color: transparent;
+}
+body[data-theme='dark'] button.primary:hover {
+  background: #c96144;
+}
+body[data-theme='dark'] header span,
+body[data-theme='dark'] nav button {
+  color: #9f9282;
+}
+body[data-theme='dark'] .pill {
+  color: #f3a68c;
+  background: #3a2922;
+}
+body[data-theme='dark'] #activity {
+  color: #79c99e;
+}
+body[data-theme='dark'] #actions button {
+  background: #332620;
+  border-color: #45352d;
+}
+body[data-theme='dark'] #actions button:nth-child(2) {
+  background: #223026;
+}
+body[data-theme='dark'] #actions button:nth-child(3) {
+  background: #322c1f;
+}
+body[data-theme='dark'] #actions button:nth-child(4) {
+  background: #292634;
+}
+body[data-theme='dark'] .focus,
+body[data-theme='dark'] #chat,
+body[data-theme='dark'] details,
+body[data-theme='dark'] .tile,
+body[data-theme='dark'] #modes button,
+body[data-theme='dark'] #toys button,
+body[data-theme='dark'] #groups button,
+body[data-theme='dark'] #friends .row,
+body[data-theme='dark'] #places button,
+body[data-theme='dark'] #snacks button,
+body[data-theme='dark'] #hats button,
+body[data-theme='dark'] .track {
+  background: #26221f;
+  border-color: var(--line);
+}
+body[data-theme='dark'] #answer {
+  color: #d7b29c;
+}
+body[data-theme='dark'] #careCard {
+  background: linear-gradient(120deg, #2b231e, #25201c);
+  border-color: #4b392f;
+}
+body[data-theme='dark'] #careCard.sneki {
+  background: linear-gradient(120deg, #1f2b20, #23221e);
+  border-color: #365935;
+}
+body[data-theme='dark'] #careCard.sneki #careTitle {
+  color: #62ef4b;
+}
+body[data-theme='dark'] nav button.active,
+body[data-theme='dark'] #stars.active,
+body[data-theme='dark'] #hats button.active {
+  background: #3b2922;
+  color: #f39a7d;
 }

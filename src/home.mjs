@@ -244,8 +244,34 @@ function tick() {
 }
 window.desk.onState((next) => {
   state = next
+  document.body.dataset.theme = next.resolvedTheme || 'light'
+  book.setMemberArt(next.memberArt)
   if (!$('journal').hidden) book.update(next.journalRevision)
   const { prefs: p, view, link } = state
+  const brand = $('brandAvatar')
+  if (brand) {
+    const src = next.avatar || '../assets/32x32.png'
+    if (brand.getAttribute('src') !== src) brand.src = src
+    brand.classList.toggle('custom', !!next.avatar)
+  }
+  const careCard = $('careCard')
+  if (careCard && next.careLatest) {
+    const c = next.careLatest
+    careCard.classList.toggle('sneki', c.persona === 'sneki')
+    $('careTitle').textContent = '♥ ' + c.name + ' · ' + c.title
+    $('careBadge').textContent = c.source === 'llm' ? '自定义 AI' : '内置暖心库'
+    $('careText').textContent = c.text
+  }
+  if (next.llm) {
+    $('llmState').textContent = next.llm.enabled ? '· AI 已开启' : '· 离线内置'
+    if (document.activeElement !== $('llmEnabled')) $('llmEnabled').checked = !!next.llm.enabled
+    if (document.activeElement !== $('llmUrl')) $('llmUrl').value = next.llm.baseUrl || ''
+    if (document.activeElement !== $('llmModel')) $('llmModel').value = next.llm.model || ''
+    if (document.activeElement !== $('llmHint')) $('llmHint').value = next.llm.personaHint || ''
+    $('llmKey').placeholder = next.llm.hasKey
+      ? '已本地' + (next.llm.encrypted ? '加密' : '') + '保存密钥（留空不变）'
+      : 'sk-...（仅存本机，不随存档导出）'
+  }
   paintCompany()
   paintGifs(state)
   $('pixels').textContent = p.size + ' px'
@@ -331,6 +357,51 @@ $('openJournal').append('日记')
 $('openJournal').onclick = () => tab('journal')
 $('returnJournal').onclick = () => tab('home')
 $('close').onclick = () => act('close')
+$('careNow').onclick = async () => {
+  const btn = $('careNow')
+  btn.disabled = true
+  const old = btn.textContent
+  btn.textContent = '…'
+  try {
+    await act('careNow')
+  } finally {
+    btn.disabled = false
+    btn.textContent = old
+  }
+}
+$('llmSave').onclick = async () => {
+  const res = await act('llmSave', {
+    enabled: $('llmEnabled').checked,
+    baseUrl: $('llmUrl').value,
+    model: $('llmModel').value,
+    apiKey: $('llmKey').value,
+    personaHint: $('llmHint').value,
+  })
+  $('llmKey').value = ''
+  $('llmNotice').textContent = res?.detail || '已保存。'
+}
+$('llmClearKey').onclick = async () => {
+  const res = await act('llmSave', { clearKey: true })
+  $('llmKey').value = ''
+  $('llmNotice').textContent = res?.ok ? '已清空本地保存的 API Key。' : res?.detail || '操作失败。'
+}
+$('llmTest').onclick = async () => {
+  $('llmNotice').textContent = '正在保存并测试连接…'
+  const saved = await act('llmSave', {
+    enabled: $('llmEnabled').checked,
+    baseUrl: $('llmUrl').value,
+    model: $('llmModel').value,
+    apiKey: $('llmKey').value,
+    personaHint: $('llmHint').value,
+  })
+  $('llmKey').value = ''
+  if (!saved?.ok) {
+    $('llmNotice').textContent = saved?.detail || '配置无效。'
+    return
+  }
+  const res = await act('llmTest')
+  $('llmNotice').textContent = res?.detail || '测试完成。'
+}
 $('summonDual').onclick = async () => {
   if (state.prefs.count < 2) {
     if (state.nextMember) {

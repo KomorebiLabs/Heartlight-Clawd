@@ -18,16 +18,29 @@ export function journalPanel($, act, catalogReady) {
     data,
     revision,
     selected,
-    files
+    files,
+    memberArt = {}
+  function setMemberArt(map) {
+    memberArt = map || {}
+  }
   function card(item) {
     $('memoryCard').hidden = !item
     const img = $('memoryArt')
     if (!item) {
       img.removeAttribute('src')
+      img.classList.remove('custom')
       return
     }
-    const file = files.get(item.art) || 'assets/idle.svg'
-    if (img.getAttribute('src') !== '../' + file) img.src = '../' + file
+    const partnerMember = item.members?.find((m) => memberArt[m.id])
+    const customUrl = partnerMember ? memberArt[partnerMember.id] : null
+    if (customUrl) {
+      if (img.getAttribute('src') !== customUrl) img.src = customUrl
+      img.classList.add('custom')
+    } else {
+      const file = files.get(item.art) || 'assets/idle.svg'
+      if (img.getAttribute('src') !== '../' + file) img.src = '../' + file
+      img.classList.remove('custom')
+    }
     $('memoryBy').textContent = names(item)
     $('memoryTitle').textContent = item.title
     $('memoryLine').textContent = item.text
@@ -178,5 +191,5 @@ export function journalPanel($, act, catalogReady) {
     list.replaceChildren()
     card()
   }
-  return { update, close }
+  return { update, close, setMemberArt }
 }
