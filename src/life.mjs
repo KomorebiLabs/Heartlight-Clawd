@@ -59,6 +59,7 @@ export const defaults = {
   restMinutes: 45,
   claudeMinis: true,
   claudePermBubble: true,
+  inputPerch: 'claude',
   hat: '',
   nap: false,
   mini: false,

@@ -46,6 +46,7 @@ export function allowed(key, value) {
   if (key === 'fullAction') return ['rest', 'hide'].includes(value)
   if (key === 'theme') return ['auto', 'system', 'light', 'dark'].includes(value)
   if (key === 'careMode') return ['off', 'gentle', 'warm'].includes(value)
+  if (key === 'inputPerch') return ['claude', 'all', 'off'].includes(value)
   if (key === 'restMinutes') return [0, 30, 45, 60, 90].includes(value)
   if (key === 'careReminders') return validReminders(value)
   if (key === 'calendar')

@@ -97,6 +97,35 @@ export function pointer(company, point, now) {
       }
       continue
     }
+    // When perched on a chat/composer input border, gently sidestep away from a resting cursor
+    // above the pet so it never blocks reading messages, while staying on the input ledge.
+    if (
+      body.support?.kind === 'input' &&
+      !body.motion &&
+      p.roam &&
+      !p.mini &&
+      Math.abs(dx) < size * 0.56 &&
+      dy < -size * 0.08 &&
+      dy > -size * 1.1 &&
+      speed < 0.45 &&
+      !(now < a.inputDodgeUntil)
+    ) {
+      const avail = lane(
+        body,
+        company.actors.map((m) => m.body),
+      )
+      const leftRoom = b.x - avail.min
+      const rightRoom = avail.max - b.x
+      if (Math.max(leftRoom, rightRoom) > 20) {
+        const target =
+          leftRoom >= rightRoom
+            ? Math.max(avail.min, b.x - size * 1.25)
+            : Math.min(avail.max, b.x + size * 1.25)
+        move(a, target, company.actors, 190)
+        a.inputDodgeUntil = now + 2200
+      }
+      continue
+    }
     if (
       a.hugUntil > now &&
       playing &&

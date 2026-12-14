@@ -1,6 +1,7 @@
 import { field, platforms, avoid } from './room.mjs'
 import { visit, outing, checkVisits, sit, settle } from './visits.mjs'
 import { exposed, explore, screenClimb, transit, collide } from './explore.mjs'
+import { inputLedgeFor } from './input-probe.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
@@ -356,6 +357,22 @@ export class Company {
         return existing
       }
       existing.life.event(session, state, now)
+      if (state === 'think' && existing.body.support?.kind === 'input' && !existing.body.motion && !existing.drag) {
+        existing.body.jump(existing.body.support, existing.body.b.x, now)
+        existing.body.motion.duration = 340
+      } else if (
+        state === 'permission' &&
+        existing.inputLedge &&
+        existing.body.support?.id !== existing.inputLedge.id &&
+        !existing.body.motion &&
+        !existing.drag &&
+        this.prefs.gravity &&
+        this.prefs.roam &&
+        !this.prefs.mini
+      ) {
+        const spot = landingSpot(existing, this.actors, existing.inputLedge, existing.inputLedge.max, existing.inputLedge.y)
+        if (spot !== undefined) existing.body.jump(existing.inputLedge, spot, now)
+      }
       if (state === 'permission' || state === 'done') existing.cue = { kind: state, at: now }
       if (state === 'error' || state === 'limit') trackError()
       if (state === 'done') {
@@ -559,9 +576,29 @@ export class Company {
   }
   updateLedges(a) {
     const active = this.prefs.perch && !a.body.parked && this.prefs.gravity
-    a.ledges = active && this.windows ? exposed(this.windows, a.body) : []
+    const winLedges = active && this.windows ? exposed(this.windows, a.body) : []
+    const canInput =
+      this.prefs.inputPerch !== 'off' && !a.body.parked && this.prefs.gravity && !!this.inputRect
+    a.inputLedge = canInput ? inputLedgeFor(this.inputRect, a.body.area, a.body.b) : null
+    a.ledges = a.inputLedge ? [a.inputLedge, ...winLedges] : winLedges
     a.body.windows = a.ledges
     a.ledge = a.ledges[0]
+  }
+  setInputRect(rect, now) {
+    const key = rect ? [rect.winId, rect.app, rect.x, rect.y, rect.width, rect.height].join(',') : ''
+    if (this.inputKey === key) return
+    this.inputKey = key
+    this.inputRect = rect || null
+    this.inputStable = now
+    for (const a of this.actors) {
+      const prev = a.body.support
+      this.updateLedges(a)
+      if (prev?.kind === 'input') {
+        const next = a.inputLedge && a.inputLedge.id === prev.id ? a.inputLedge : null
+        a.body.follow(next)
+      }
+    }
+    if (!rect) this.offeredInput = null
   }
   // An active window is offered once after it settles. Changing focus does not
   // continuously drag the whole group across the user's work.
@@ -592,6 +629,46 @@ export class Company {
   }
   offer(now) {
     const p = this.prefs
+    // Priority 1: Perch on a focused Claude / chat input box border (right side preferred).
+    if (
+      this.inputRect &&
+      p.inputPerch !== 'off' &&
+      p.gravity &&
+      p.roam &&
+      !p.mini &&
+      !p.focusEnd &&
+      now - (this.inputStable || 0) >= 420
+    ) {
+      let perchedCount = this.actors.filter((m) => m.body.support?.kind === 'input').length
+      const maxOnInput = Math.min(2, this.actors.length)
+      if (perchedCount < maxOnInput) {
+        for (const a of this.actors) {
+          const { body, life, inputLedge } = a
+          if (
+            !inputLedge ||
+            body.support?.id === inputLedge.id ||
+            body.seat ||
+            a.drag ||
+            a.duet ||
+            body.motion ||
+            life.prefs.nap ||
+            life.prefs.plan ||
+            life.asleep ||
+            now < a.manualUntil
+          )
+            continue
+          const prefX = perchedCount === 0 ? inputLedge.max : Math.max(inputLedge.min, inputLedge.max - (body.b.height - 64) * 1.15)
+          const x = landingSpot(a, this.actors, inputLedge, prefX, inputLedge.y)
+          if (x === undefined) continue
+          const inputOfferKey = inputLedge.id + ':' + a.id
+          if (this.offeredInput === inputOfferKey) continue
+          this.offeredInput = inputOfferKey
+          life.routine = null
+          body.jump(inputLedge, x, now)
+          return
+        }
+      }
+    }
     if (
       !this.rect ||
       !p.gravity ||
@@ -799,6 +876,7 @@ export class Company {
       if (p.decor && p.roam && !p.mini && p.gravity && !this.social.pair)
         for (const a of this.actors) visit(a, this, now)
       if (this.presence.state === 'play' || p.explore) {
+        if (this.inputRect) this.offer(now)
         explore(this, now)
         if (!p.focusEnd) screenClimb(this, now)
       } else this.offer(now)

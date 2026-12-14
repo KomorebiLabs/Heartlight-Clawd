@@ -41,6 +41,7 @@ import { PermissionWindow } from './perm-window.mjs'
 import { MiniSubagentWindows } from './mini-windows.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
+import { InputProbe } from './input-probe.mjs'
 import { hats, snacks } from './life.mjs'
 import { panelPosition } from './geometry.mjs'
 import { integration } from './claude.mjs'
@@ -53,7 +54,7 @@ const src = path.join(root, 'src')
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/catalog.json')))
 const data = app.getPath('userData')
 const file = path.join(data, 'home.json')
-let company, panel, tray, claude, care, llmStore, saveTimer, frameTimer, readWindow
+let company, panel, tray, claude, care, llmStore, saveTimer, frameTimer, readWindow, inputProbe
 let careTurn = 0
 let hiddenSince,
   lastTick = 0
@@ -180,6 +181,14 @@ function refresh(force = false, readyActor) {
       multi ? readWindow.status : undefined,
       multi ? lastScan : now,
     )
+  }
+  if (inputProbe) {
+    const mode =
+      manualHidden || p.mode === 'present' || company.presence.parked || p.paused || !p.gravity
+        ? 'off'
+        : p.inputPerch || 'claude'
+    const inputRect = inputProbe.poll(now, mode, eco ? 600 : 320)
+    company.setInputRect(inputRect, now)
   }
   company.tick(now, manualHidden)
   const hide = manualHidden || company.presence.state === 'present'
@@ -517,6 +526,10 @@ function change(key, value) {
   if (key === 'claudePermBubble' && !value) {
     claude?.clearPermissions()
     permWin.clear()
+  }
+  if (key === 'inputPerch' && value === 'off') {
+    inputProbe?.stop()
+    company.setInputRect(null, now)
   }
   if (!p.fullQuiet) company.fullscreen = false
   if (!p.perch || !p.gravity) company.surface(null, now)
@@ -1160,6 +1173,7 @@ async function start() {
     } catch (err) {
       console.warn('窗口感知不可用，保留桌面重力', err.message)
     }
+    inputProbe = new InputProbe(screen)
   }
   claude = integration(
     data,
@@ -1316,6 +1330,7 @@ async function start() {
   app.once('before-quit', () => {
     clearTimeout(frameTimer)
     if (p.shortcuts) shortcuts(false)
+    inputProbe?.stop()
     permWin.clear()
     minis.destroyAll()
     claude.close()

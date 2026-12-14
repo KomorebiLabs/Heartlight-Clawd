@@ -11,6 +11,8 @@ import { integration } from '../src/claude.mjs'
 import { buildHookSpec, installGlobalHooks } from '../src/claude-installer.mjs'
 import { CareEngine } from '../src/care.mjs'
 import { MiniSubagentWindows } from '../src/mini-windows.mjs'
+import { inputLedgeFor, matchesInputMode } from '../src/input-probe.mjs'
+import { pointer } from '../src/pointer.mjs'
 import bridge from '../src/bridge.cjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -285,4 +287,61 @@ test('MiniSubagentWindows spawns, drops to floor, switches to working, and dismi
   for (let i = 1; i <= 20; i++) minis.step(0.03, 5000 + i * 30, false, true)
   assert.equal(minis.count, 0)
   assert.equal(fakeWindows[0].destroyed, true)
+})
+
+test('inputLedgeFor & matchesInputMode support Claude/coding filter and all-apps mode', () => {
+  assert.equal(matchesInputMode('claude', 'claude'), true)
+  assert.equal(matchesInputMode('code', 'claude'), true)
+  assert.equal(matchesInputMode('notepad', 'claude'), false)
+  assert.equal(matchesInputMode('notepad', 'all'), true)
+  assert.equal(matchesInputMode('claude', 'off'), false)
+
+  const b = { x: 200, y: 580, width: 140, height: 176 }
+  const ledge = inputLedgeFor({ x: 300, y: 620, width: 680, height: 64, app: 'claude', winId: 'w1' }, area, b)
+  assert.ok(ledge)
+  assert.equal(ledge.kind, 'input')
+  assert.ok(ledge.y < 620, 'pet window top should align feet to input top border')
+  assert.ok(ledge.max > ledge.min)
+})
+
+test('pets jump onto focused Claude input box, rise when input grows, hop on prompt submit, and sidestep cursor', () => {
+  const t = new Date(2026, 5, 1, 15, 0).getTime()
+  const c = new Company(catalog, { count: 2, gravity: true, roam: true, mode: 'free', inputPerch: 'claude' }, () => area, t)
+  c.tick(t)
+  const [a0, a1] = c.actors
+  a0.life.reaction = null
+  a1.life.reaction = null
+
+  // Focused Claude composer box near bottom of window
+  c.setInputRect({ x: 320, y: 640, width: 640, height: 60, app: 'claude', winId: 'w9' }, t + 100)
+  // After stability delay (>420ms), offer() launches a0 to the right edge of the input box
+  c.tick(t + 700)
+  assert.equal(a0.body.motion?.type, 'hop')
+  assert.equal(a0.body.motion.kind, 'input')
+
+  // Complete hop to land on input border
+  for (let ms = 720; ms <= 2000; ms += 30) c.tick(t + ms)
+  assert.equal(a0.body.support?.kind, 'input')
+  const yBeforeGrow = a0.body.b.y
+
+  // Multi-line typing grows input box upward -> pet smoothly rises with it
+  c.setInputRect({ x: 320, y: 590, width: 640, height: 110, app: 'claude', winId: 'w9' }, t + 2100)
+  assert.ok(a0.body.b.y < yBeforeGrow - 40, 'pet should rise along with taller multi-line input')
+
+  // User submits prompt -> Claude signal 'think' causes a celebratory little hop in place
+  c.signal('sess1234567890ab', 'start', t + 2200)
+  c.signal('sess1234567890ab', 'think', t + 2300)
+  assert.equal(a0.body.motion?.type, 'hop')
+  assert.equal(a0.body.motion.duration, 340)
+
+  // Clear session and finish hop, then test cursor sidestep above pet on input box
+  c.signal('sess1234567890ab', 'end', t + 2800)
+  for (let ms = 2820; ms <= 3400; ms += 30) c.tick(t + ms)
+  a0.life.reaction = null
+  assert.equal(a0.body.support?.kind, 'input')
+  const cx = a0.body.b.x + a0.body.b.width / 2
+  const cy = a0.body.b.y + 64
+  pointer(c, { x: cx, y: cy }, t + 3500)
+  pointer(c, { x: cx + 2, y: cy + 2 }, t + 3600)
+  assert.equal(a0.body.motion?.type, 'walk', 'pet on input box should sidestep a resting cursor above it')
 })

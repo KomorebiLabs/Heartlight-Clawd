@@ -21,12 +21,20 @@ export class MiniSubagentWindows {
     if (!id || this.minis.has(id) || this.minis.size >= MAX_MINIS) return false
     const area = anchorActor?.body?.area
     if (!area) return false
-    const anchorX = anchorActor.body.b.x + anchorActor.body.b.width / 2
-    const taken = [...this.minis.values()].map((m) => m.x).concat(anchorX)
-    let x = clamp(anchorX, area.x + 24, area.x + area.width - SIZE - 24)
+    const inputRect = anchorActor.inputLedge?.rect
+    const anchorX = inputRect
+      ? inputRect.x + inputRect.width * 0.72
+      : anchorActor.body.b.x + anchorActor.body.b.width / 2
+    const minX = inputRect ? Math.max(area.x + 12, inputRect.x + 8) : area.x + 24
+    const maxX = inputRect
+      ? Math.min(area.x + area.width - SIZE - 12, inputRect.x + inputRect.width - SIZE - 8)
+      : area.x + area.width - SIZE - 24
+    const taken = [...this.minis.values()].map((m) => m.x).concat(anchorActor.body.b.x)
+    let x = clamp(anchorX, minX, Math.max(minX, maxX))
     let bestGap = -1
     for (let i = 0; i < 8; i++) {
-      const cand = clamp(anchorX + (Math.random() - 0.5) * 460, area.x + 24, area.x + area.width - SIZE - 24)
+      const spread = inputRect ? Math.min(360, inputRect.width * 0.85) : 460
+      const cand = clamp(anchorX + (Math.random() - 0.5) * spread, minX, Math.max(minX, maxX))
       const gap = Math.min(...taken.map((o) => Math.abs(o - cand)))
       if (gap > bestGap) {
         bestGap = gap
@@ -34,7 +42,10 @@ export class MiniSubagentWindows {
       }
     }
     const y = area.y + 8
-    const floorY = area.y + area.height - SIZE
+    const floorY =
+      inputRect && inputRect.y - SIZE >= area.y + 40
+        ? Math.min(area.y + area.height - SIZE, Math.round(inputRect.y - SIZE + 4))
+        : area.y + area.height - SIZE
     const mini = {
       id,
       x,
