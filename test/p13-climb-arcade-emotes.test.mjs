@@ -60,12 +60,12 @@ test('describe() honors directAsset and directTitle for Clawd emote and Sneki GI
   const t = Date.UTC(2026, 4, 1, 10, 0)
   const c = new Company(catalog, { count: 1 }, area, t)
   const a = c.actors[0]
-  a.view = { id: 'emo_nihao', text: '看我表演「吉他弹唱」！', directAsset: 'assets/emotes/clawd-guitar.gif', directTitle: '吉他弹唱' }
+  a.view = { id: 'emo_nihao', text: '吉他弹唱', directAsset: 'assets/emotes/clawd-guitar.gif', directTitle: '吉他弹唱' }
   const d = describe(a)
   assert.equal(d.asset, 'assets/emotes/clawd-guitar.gif')
   assert.equal(d.label, '吉他弹唱')
 
-  a.view = { id: 'emo_nihao', text: '嘶～看我表演「Debug 小黄鸭」！', directGif: 'abc', directTitle: 'Debug 小黄鸭' }
+  a.view = { id: 'emo_nihao', text: 'Debug 小黄鸭', directGif: 'abc', directTitle: 'Debug 小黄鸭' }
   const d2 = describe(a)
   assert.equal(d2.label, 'Debug 小黄鸭')
 })
