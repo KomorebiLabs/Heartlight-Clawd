@@ -3,6 +3,7 @@ import { isNight, quietViews } from './presence.mjs'
 import { Rotation } from './rotation.mjs'
 import { duration, intermission } from './rhythm.mjs'
 import { personaAnswer, personaChat, personaJobText, personaLine } from './persona.mjs'
+import { pickCareAck } from './care.mjs'
 
 export const hats = {
   '': '不戴帽子',
@@ -51,6 +52,7 @@ export const defaults = {
   dark: false,
   theme: 'auto',
   careMode: 'gentle',
+  careReminders: [],
   hat: '',
   nap: false,
   mini: false,
@@ -223,7 +225,12 @@ export class Life {
         const zone = Object.hasOwn(pats, value) ? value : 'head'
         const context = tapContext[this.items.get(this.routine?.id)?.group]
         if (waking) this.show('wake', personaLine(p, 'wakeTap', '唔…我醒啦。'), now, 3500)
-        else if (this.taps >= 4) this.show('dizzy', '等等，星星在转…', now, 4000)
+        else if (this.reaction?.care && this.reaction.until > now) {
+          const ack = pickCareAck(p.persona)
+          this.show(ack.action, ack.text, now, 4200)
+          this.reaction.hearts = true
+          return { ackedCare: true, text: ack.text }
+        } else if (this.taps >= 4) this.show('dizzy', '等等，星星在转…', now, 4000)
         else if (this.taps === 3) this.show('emo_shock_jump', '哇！', now, 3000)
         else if (this.taps === 2) this.show('emo_ticklish', '哈哈，好痒！', now, 3200)
         else {

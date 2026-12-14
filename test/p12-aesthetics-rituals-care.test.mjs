@@ -9,12 +9,16 @@ import { GifLibrary, scanPartnerPacks } from '../src/gif-library.mjs'
 import { allowed } from '../src/preferences.mjs'
 import {
   careLibrary,
+  careEchoes,
+  careAckReplies,
   resolveTheme,
   detectRitual,
   isFridayAfternoon,
+  validReminders,
+  pickCareEcho,
   CareEngine,
-  LlmConfigStore,
 } from '../src/care.mjs'
+import { LlmConfigStore } from '../src/llm-store.mjs'
 import { buildTrayMenu } from '../src/tray-menu.mjs'
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../assets/catalog.json', import.meta.url)))
@@ -81,32 +85,41 @@ test('warm night theme resolution, contact shadow states, and care bubble flags 
   assert.equal(sent.at(-1).shadow, 'none')
 })
 
-test('all built-in care actions exist in catalog, rituals trigger once per day, and Friday afternoon is detected', async () => {
+test('all built-in care actions exist in catalog, stay crisp for bubbles, rituals trigger once per day, and Friday/weekend are detected', async () => {
   const ids = new Set(catalog.map((i) => i.id))
   for (const [scene, roles] of Object.entries(careLibrary)) {
     for (const [role, list] of Object.entries(roles)) {
       assert.ok(list.length >= 6, scene + '.' + role + ' should have at least 6 warm lines')
       for (const [actionId, text] of list) {
         assert.ok(ids.has(actionId), 'Unknown action ID in careLibrary: ' + actionId)
-        assert.ok(text.trim().length > 4)
+        const rendered = text.replaceAll('{owner}', '你')
+        assert.ok(rendered.length > 4 && rendered.length <= 30, 'Bubble line length out of range: ' + rendered)
       }
     }
+  }
+  for (const role of ['clawd', 'sneki']) {
+    for (const [actionId] of Object.values(careEchoes[role])) assert.ok(ids.has(actionId))
+    for (const [actionId] of careAckReplies[role]) assert.ok(ids.has(actionId))
   }
 
   const morning = new Date(2026, 5, 10, 8, 30, 0).getTime()
   const lunch = new Date(2026, 5, 10, 12, 15, 0).getTime()
   const fridayPm = new Date(2026, 5, 12, 15, 30, 0).getTime() // 2026-06-12 is Friday
+  const saturday = new Date(2026, 5, 13, 11, 0, 0).getTime() // 2026-06-13 is Saturday
+  const sunset = new Date(2026, 5, 10, 18, 20, 0).getTime()
   const lateNight = new Date(2026, 5, 10, 23, 15, 0).getTime()
 
   assert.equal(detectRitual(morning), 'morning')
   assert.equal(detectRitual(lunch), 'lunch')
   assert.equal(detectRitual(fridayPm), 'friday')
+  assert.equal(detectRitual(saturday), 'weekend')
+  assert.equal(detectRitual(sunset), 'sunset')
   assert.equal(isFridayAfternoon(fridayPm), true)
   assert.equal(isFridayAfternoon(morning), false)
   assert.equal(detectRitual(lateNight), 'night')
 
   const engine = new CareEngine(null, null, morning - 120 * 1000)
-  const prefs = { careMode: 'gentle', quiet: false, focusEnd: 0, mode: 'auto' }
+  const prefs = { careMode: 'gentle', quiet: false, focusEnd: 0, mode: 'auto', careReminders: [] }
   const firstDue = engine.due(morning, prefs, false)
   assert.deepEqual(firstDue, { scene: 'morning', ritual: true })
 
@@ -118,9 +131,44 @@ test('all built-in care actions exist in catalog, rituals trigger once per day, 
   assert.equal(entry.source, 'builtin')
   assert.equal(entry.persona, 'sneki')
 
+  // Partner echo and acknowledgement update the latest card cleanly.
+  const echo = pickCareEcho('morning', 'clawd')
+  engine.attachEcho(entry.id, 'Clawd', 'clawd', echo.text)
+  assert.equal(engine.latest.echo.name, 'Clawd')
+  const ack = engine.acknowledge(entry.id)
+  assert.ok(ack && ack.entry.acked === true)
+  assert.equal(engine.acknowledge(entry.id), null)
+
   // Morning ritual will not fire a second time on the same day.
   engine.scheduleNext(morning, 'gentle')
   assert.equal(engine.due(morning + 60 * 1000, prefs, false), null)
+})
+
+test('tapping a pet during care acknowledges warmly, custom daily reminders fire once, and repeated Claude errors queue debug care', () => {
+  const c = new Company(catalog, { count: 1, mode: 'free', autoSleep: false }, () => area, baseTime)
+  const a = c.actors[0]
+  a.life.showCare('tea_sip', '喝两口温水吧～', baseTime + 100, '喝水护眼时刻')
+  const res = c.interact(a, 'tap', 'head', baseTime + 500)
+  assert.equal(res?.ackedCare, true)
+  assert.equal(a.life.reaction.hearts, true)
+
+  // Custom daily reminder validation and one-shot per day firing.
+  const reminders = [{ time: '15:30', text: '起来喝水拉伸一下！' }]
+  assert.equal(validReminders(reminders), true)
+  assert.equal(validReminders([{ time: '25:99', text: 'bad' }]), false)
+  const at1530 = new Date(2026, 5, 10, 15, 30, 0).getTime()
+  const engine = new CareEngine(null, null, at1530 - 1000)
+  const hit = engine.due(at1530, { careMode: 'off', quiet: false, focusEnd: 0, careReminders: reminders }, false)
+  assert.equal(hit?.scene, 'custom')
+  assert.equal(hit?.customText, '起来喝水拉伸一下！')
+  // Second check in the same minute does not fire again.
+  assert.equal(engine.due(at1530 + 10000, { careMode: 'off', quiet: false, focusEnd: 0, careReminders: reminders }, false), null)
+
+  // Two consecutive Claude errors within 10 minutes trigger gentle debug care once.
+  c.signal('s1', 'error', baseTime + 1000)
+  assert.ok(!c.pendingDebugCare)
+  c.signal('s1', 'error', baseTime + 5000)
+  assert.equal(c.pendingDebugCare, baseTime + 5000)
 })
 
 test('custom LLM config encrypts API key in isolated llm.json and degrades cleanly to built-in care on failure', async (t) => {

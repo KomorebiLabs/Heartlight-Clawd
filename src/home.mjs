@@ -259,9 +259,39 @@ window.desk.onState((next) => {
     const c = next.careLatest
     careCard.classList.toggle('sneki', c.persona === 'sneki')
     $('careTitle').textContent = '♥ ' + c.name + ' · ' + c.title
-    $('careBadge').textContent = c.source === 'llm' ? '自定义 AI' : '内置暖心库'
+    $('careBadge').textContent =
+      c.source === 'llm' ? '自定义 AI' : c.source === 'reminder' ? '自定义提醒' : '内置暖心库'
     $('careText').textContent = c.text
+    const echoEl = $('careEcho')
+    if (c.echo) {
+      echoEl.hidden = false
+      echoEl.textContent = (c.echo.persona === 'sneki' ? '🐍 ' : '🦀 ') + c.echo.name + ' 接话：' + c.echo.text
+    } else echoEl.hidden = true
+    const ackBtn = $('careAck')
+    ackBtn.hidden = false
+    ackBtn.disabled = !!c.acked
+    ackBtn.classList.toggle('acked', !!c.acked)
+    ackBtn.textContent = c.acked ? '💛 已收下' : '💛 收下啦'
+    $('careSaveJournal').hidden = false
   }
+  const histBox = $('careHistoryBox')
+  if (histBox) {
+    const list = next.careHistory || []
+    histBox.hidden = list.length < 2
+    $('careHistoryCount').textContent = '· 今日 ' + list.length + ' 条'
+    const host = $('careHistory')
+    host.replaceChildren()
+    for (const item of list) {
+      const div = document.createElement('div')
+      div.className = 'careHistItem'
+      const t = new Date(item.at).toTimeString().slice(0, 5)
+      const sm = document.createElement('small')
+      sm.textContent = t + ' ' + item.name
+      div.append(sm, item.text)
+      host.append(div)
+    }
+  }
+  paintReminders(p.careReminders || [])
   if (next.llm) {
     $('llmState').textContent = next.llm.enabled ? '· AI 已开启' : '· 离线内置'
     if (document.activeElement !== $('llmEnabled')) $('llmEnabled').checked = !!next.llm.enabled
@@ -357,16 +387,60 @@ $('openJournal').append('日记')
 $('openJournal').onclick = () => tab('journal')
 $('returnJournal').onclick = () => tab('home')
 $('close').onclick = () => act('close')
-$('careNow').onclick = async () => {
+async function askCare(scene) {
   const btn = $('careNow')
   btn.disabled = true
   const old = btn.textContent
   btn.textContent = '…'
+  $('careNote').textContent = ''
   try {
-    await act('careNow')
+    await act('careNow', scene || '')
   } finally {
     btn.disabled = false
     btn.textContent = old
+  }
+}
+$('careNow').onclick = () => askCare('')
+all('[data-care-scene]').forEach((b) => (b.onclick = () => askCare(b.dataset.careScene)))
+$('careAck').onclick = async () => {
+  const reply = await act('careAck', state?.careLatest?.id)
+  if (reply) $('careNote').textContent = reply
+}
+$('careSaveJournal').onclick = async () => {
+  $('careNote').textContent = (await act('careSaveJournal')) || ''
+}
+function paintReminders(list) {
+  const host = $('careRemList')
+  if (!host) return
+  host.replaceChildren()
+  list.forEach((r, idx) => {
+    const row = document.createElement('div')
+    row.className = 'row'
+    row.textContent = r.time + ' · ' + r.text
+    const del = document.createElement('button')
+    del.type = 'button'
+    del.textContent = '删除'
+    del.onclick = () => act('setting', ['careReminders', list.filter((_, j) => j !== idx)])
+    row.append(del)
+    host.append(row)
+  })
+}
+$('careRemAdd').onclick = async () => {
+  const time = $('careRemTime').value
+  const text = $('careRemText').value.trim()
+  const list = state?.prefs?.careReminders || []
+  if (!time || !text) {
+    $('llmNotice').textContent = '请填写提醒时间和一句简短暖心话。'
+    return
+  }
+  if (list.length >= 3) {
+    $('llmNotice').textContent = '每日提醒最多保留 3 条，克制不打扰。'
+    return
+  }
+  const err = await act('setting', ['careReminders', [...list, { time, text: text.slice(0, 28) }]])
+  if (!err) {
+    $('careRemText').value = ''
+    $('llmNotice').textContent = '已添加每日提醒（' + time + '）。'
   }
 }
 $('llmSave').onclick = async () => {

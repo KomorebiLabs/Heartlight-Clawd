@@ -241,21 +241,35 @@
         border-right-color: #44d62c88;
       }
       #talk.care {
+        bottom: calc(100vh - 64px);
         max-width: 96%;
-        padding: 9px 13px;
+        padding: 5px 9px 6px;
+        font-size: 11.5px;
+        line-height: 15px;
         border-color: #d97a54;
         box-shadow:
           0 4px 14px rgba(185, 78, 52, 0.2),
           0 0 0 2px rgba(251, 225, 206, 0.65);
+        animation: care-pop 0.2s ease-out;
       }
       #talk.care::before {
         content: '♥ ' attr(data-tag);
         display: block;
-        font-size: 10px;
-        line-height: 12px;
-        letter-spacing: 0.4px;
+        font-size: 9.5px;
+        line-height: 11px;
+        letter-spacing: 0.35px;
         color: #b94e34;
         margin-bottom: 2px;
+      }
+      @keyframes care-pop {
+        from {
+          opacity: 0;
+          transform: translateY(4px) scale(0.96);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
       }
       #talk.care.night {
         border-color: #e48e66;

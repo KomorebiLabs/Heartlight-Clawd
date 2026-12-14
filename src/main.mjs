@@ -40,7 +40,8 @@ import { coversDisplay, windowReader } from './windows.mjs'
 import { hats, snacks } from './life.mjs'
 import { panelPosition } from './geometry.mjs'
 import { integration } from './claude.mjs'
-import { CareEngine, LlmConfigStore, resolveTheme } from './care.mjs'
+import { CareEngine, resolveTheme, pickCareEcho } from './care.mjs'
+import { LlmConfigStore } from './llm-store.mjs'
 import { buildTrayMenu } from './tray-menu.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -217,6 +218,8 @@ function refresh(force = false, readyActor) {
       activeSessions,
       nightTheme,
       care?.latest?.at || 0,
+      !!care?.latest?.acked,
+      care?.latest?.echo?.text || '',
     ])
     if (force || lastPanel !== key || (inspect && now - lastInspect > 900)) {
       lastInspect = now
@@ -246,6 +249,7 @@ function refresh(force = false, readyActor) {
         journalRevision: lastJournal,
         resolvedTheme: nightTheme ? 'dark' : 'light',
         careLatest: care?.latest || null,
+        careHistory: care?.history || [],
         llm: llmStore?.publicView() || null,
         memberArt,
         avatar: memberArt[a.id] || null,
@@ -356,8 +360,13 @@ function frame() {
     company.presence.calm ||
     company.fullscreen ||
     !!company.social.pair
-  const dueCare = care?.due(now, p, quietNow)
-  if (dueCare) triggerCare(dueCare).catch(() => {})
+  if (company.pendingDebugCare && !quietNow && !p.quiet && !p.focusEnd && (p.careMode || 'gentle') !== 'off') {
+    company.pendingDebugCare = 0
+    triggerCare({ scene: 'debug' }).catch(() => {})
+  } else {
+    const dueCare = care?.due(now, p, quietNow)
+    if (dueCare) triggerCare(dueCare).catch(() => {})
+  }
   const still = now - company.cursorSince > 1200 && !company.actors.some((a) => a.drag)
   frameTimer = setTimeout(frame, delays(p, moving(), pets.hidden, still, onBattery))
 }
@@ -477,7 +486,7 @@ function menu() {
     quit: () => app.quit(),
   })
 }
-async function triggerCare({ actor, scene, ritual = false, manual = false } = {}) {
+async function triggerCare({ actor, scene, ritual = false, manual = false, customText = '' } = {}) {
   if (!care || care.busy) return null
   const p = company.prefs
   const now = Date.now()
@@ -494,6 +503,7 @@ async function triggerCare({ actor, scene, ritual = false, manual = false } = {}
     const entry = await care.generate({
       scene,
       ritual,
+      customText,
       persona: target.life.prefs.persona || 'clawd',
       name: target.life.prefs.name,
       owner: p.owner,
@@ -502,6 +512,26 @@ async function triggerCare({ actor, scene, ritual = false, manual = false } = {}
     if (manual) target.life.prefs.nap = false
     if (!pets.hidden || manual) {
       target.life.showCare(entry.action, entry.text, Date.now(), entry.title)
+    }
+    // Dual-lead playful chime-in: let the other awake companion echo warmly 1.6s later.
+    const partner = company.actors.find(
+      (a) =>
+        a !== target &&
+        !a.life.asleep &&
+        !a.drag &&
+        !a.duet &&
+        !a.life.sessions.size &&
+        a.life.prefs.persona !== target.life.prefs.persona,
+    )
+    if (partner && !p.quiet && !p.focusEnd) {
+      const echo = pickCareEcho(entry.scene, partner.life.prefs.persona || 'clawd')
+      setTimeout(() => {
+        if (!company.actors.includes(partner) || partner.life.asleep || partner.drag || partner.duet || p.quiet)
+          return
+        partner.life.showCare(echo.action, echo.text, Date.now(), partner.life.prefs.name + ' 接话', 6500)
+        care.attachEcho(entry.id, partner.life.prefs.name, partner.life.prefs.persona || 'clawd', echo.text)
+        refresh(true)
+      }, 1600)
     }
     care.scheduleNext(Date.now(), p.careMode || 'gentle')
     refresh(true)
@@ -748,8 +778,30 @@ async function action(name, value, source = active()) {
     }
     case 'careNow': {
       if (pets.hidden) visible(true)
-      const entry = await triggerCare({ actor: source, manual: true })
+      const scene = typeof value === 'string' && value ? value : undefined
+      const entry = await triggerCare({ actor: source, scene, manual: true })
       return entry
+    }
+    case 'careAck': {
+      const ack = care?.acknowledge(typeof value === 'number' ? value : undefined)
+      if (!ack) return ''
+      const who =
+        company.actors.find((a) => a.life.prefs.name === ack.entry.name) || source
+      who.life.prefs.nap = false
+      who.life.prefs.bond++
+      who.life.show(ack.reply.action, ack.reply.text, Date.now(), 4500)
+      who.life.reaction.hearts = true
+      later()
+      return ack.reply.text
+    }
+    case 'careSaveJournal': {
+      const item = care?.latest
+      if (!item) return '还没有暖心便签可保存。'
+      const who = company.actors.find((a) => a.life.prefs.name === item.name) || source
+      const line = item.echo ? item.text + '（' + item.echo.name + '：' + item.echo.text + '）' : item.text
+      company.journal.add(Date.now(), [who], item.title, line, item.action)
+      later()
+      return '已收进生活日记，可去日记里点星收藏。'
     }
     case 'llmSave': {
       try {
@@ -805,6 +857,7 @@ async function action(name, value, source = active()) {
       if (name === 'focus' && ![0, 1, 15, 25, 45].includes(value)) return
       if (pets.hidden) visible(true)
       result = company.interact(name === 'focus' ? lead : source, name, value, Date.now())
+      if (name === 'tap' && result?.ackedCare) care?.acknowledge()
       break
     default:
       return

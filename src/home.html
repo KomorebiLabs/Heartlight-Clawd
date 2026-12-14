@@ -64,6 +64,24 @@
             <button id="careNow" type="button">✨ 听一句</button>
           </div>
           <p id="careText">累的时候就停下来喝口水，Clawd 和 Sneki 一直在桌角陪着你。</p>
+          <p id="careEcho" hidden></p>
+          <div class="row careOps">
+            <button id="careAck" type="button" hidden>💛 收下啦</button>
+            <button id="careSaveJournal" type="button" hidden>★ 存进日记</button>
+            <div class="fill"></div>
+            <small id="careNote" class="muted" role="status"></small>
+          </div>
+          <div class="careTopics">
+            <button type="button" data-care-scene="hydrate">喝水护眼</button>
+            <button type="button" data-care-scene="work">写码打气</button>
+            <button type="button" data-care-scene="debug">排错安慰</button>
+            <button type="button" data-care-scene="lunch">干饭提醒</button>
+            <button type="button" data-care-scene="cheer">抱抱鼓励</button>
+          </div>
+          <details id="careHistoryBox" hidden>
+            <summary>今日暖心便签 <small id="careHistoryCount"></small></summary>
+            <div id="careHistory"></div>
+          </details>
         </div>
         <div id="answer">试试轻点我的手、头和肚子吧。</div>
         <form id="chat" class="row">
@@ -371,6 +389,14 @@
             <button id="llmClearKey" type="button">清空密钥</button>
           </div>
           <p class="muted" id="llmNotice" role="status"></p>
+          <hr style="border: none; border-top: 1px dashed var(--line); margin: 10px 0 8px" />
+          <div class="row"><b>每日自定义暖心提醒</b><small class="muted">最多 3 条 · 纯离线</small></div>
+          <div id="careRemList"></div>
+          <div class="row" style="margin-top: 6px">
+            <input type="time" id="careRemTime" value="15:30" aria-label="提醒时间" />
+            <input id="careRemText" maxlength="28" placeholder="如：喝口温水，伸个懒腰～" aria-label="提醒内容" style="flex: 1" />
+            <button id="careRemAdd" type="button">添加</button>
+          </div>
         </details>
         <div id="switches"></div>
         <p class="muted" id="platform"></p>

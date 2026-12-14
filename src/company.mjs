@@ -325,6 +325,17 @@ export class Company {
       return helper || owner || null
     }
     const existing = this.actors.find((a) => a.life.sessions.has(session))
+    const trackError = () => {
+      this.journal.recordVibe(now, { errors: 1 })
+      const recent = this.recentErrors || []
+      const windowErrors = recent.filter((t) => now - t < 10 * 60000)
+      windowErrors.push(now)
+      this.recentErrors = windowErrors
+      if (windowErrors.length >= 2 && now - (this.lastDebugCareAt || 0) > 15 * 60000) {
+        this.lastDebugCareAt = now
+        this.pendingDebugCare = now
+      }
+    }
     if (existing) {
       if (state === 'end') {
         existing.life.event(session, 'end', now)
@@ -335,8 +346,9 @@ export class Company {
       }
       existing.life.event(session, state, now)
       if (state === 'permission' || state === 'done') existing.cue = { kind: state, at: now }
-      if (state === 'error' || state === 'limit') this.journal.recordVibe(now, { errors: 1 })
+      if (state === 'error' || state === 'limit') trackError()
       if (state === 'done') {
+        this.recentErrors = []
         const started = this.sessionStart.get(session)
         const mins = started ? Math.min(15, Math.max(1, Math.round((now - started) / 60000))) : 1
         this.journal.recordVibe(now, { tasks: 1, minutes: mins })
@@ -352,7 +364,7 @@ export class Company {
     if (!this.sessionStart.has(session)) this.sessionStart.set(session, now)
     chosen.life.event(session, state, now)
     if (state === 'permission' || state === 'done') chosen.cue = { kind: state, at: now }
-    if (state === 'error' || state === 'limit') this.journal.recordVibe(now, { errors: 1 })
+    if (state === 'error' || state === 'limit') trackError()
     if (state === 'done') this.journal.recordVibe(now, { tasks: 1, minutes: 1 })
     return chosen
   }

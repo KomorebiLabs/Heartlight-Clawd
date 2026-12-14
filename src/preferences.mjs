@@ -2,6 +2,7 @@ import { modes, plans } from './presence.mjs'
 import { traits } from './temper.mjs'
 import { tools } from './room.mjs'
 import { validJournal } from './journal.mjs'
+import { validReminders } from './care.mjs'
 export const switches = [
   'roam',
   'top',
@@ -40,6 +41,7 @@ export function allowed(key, value) {
   if (key === 'fullAction') return ['rest', 'hide'].includes(value)
   if (key === 'theme') return ['auto', 'system', 'light', 'dark'].includes(value)
   if (key === 'careMode') return ['off', 'gentle', 'warm'].includes(value)
+  if (key === 'careReminders') return validReminders(value)
   if (key === 'calendar')
     return (
       Array.isArray(value) &&
@@ -77,7 +79,7 @@ export function readBackup(text, catalog) {
   if (!validJournal(home.journal)) throw Error('生活日记格式无效。')
   for (const key of [...Object.keys(ranges), 'initial', 'rooms', 'calendar', 'fullAction'])
     if (!allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
-  for (const key of ['theme', 'careMode'])
+  for (const key of ['theme', 'careMode', 'careReminders'])
     if (home[key] !== undefined && !allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
   for (const a of [home, ...home.companions]) {
     if (
