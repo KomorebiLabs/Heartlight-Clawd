@@ -277,6 +277,19 @@ window.desk.onState((next) => {
   $('days').textContent =
     '和 ' + p.name + ' 相遇的第 ' + (1 + Math.floor((Date.now() - p.met) / 86400000)) + ' 天'
   $('activity').textContent = view.story ? view.story + ' · ' + view.label : view.label
+  const hasSnekiPack = state.gifPacks?.some((pk) => pk.id === 'sneki-snek')
+  const dualBar = $('dualBar')
+  if (dualBar) {
+    if (state.hasSneki) {
+      dualBar.hidden = false
+      $('dualStatus').textContent = '🦀 Clawd × 🐍 Sneki 双主角在线 · 专属剧场已解锁'
+      $('summonDual').hidden = true
+    } else if (hasSnekiPack) {
+      dualBar.hidden = false
+      $('dualStatus').textContent = '本地已备好雷蛇 Sneki（25 状态）'
+      $('summonDual').hidden = false
+    } else dualBar.hidden = true
+  }
   $('sleep').textContent = state.sleep ? '叫醒它' : '打个盹'
   $('duration').hidden = !!p.focusEnd
   $('focus').textContent = p.focusEnd ? '结束' : '开始'
@@ -318,6 +331,18 @@ $('openJournal').append('日记')
 $('openJournal').onclick = () => tab('journal')
 $('returnJournal').onclick = () => tab('home')
 $('close').onclick = () => act('close')
+$('summonDual').onclick = async () => {
+  if (state.prefs.count < 2) {
+    if (state.nextMember) {
+      await act('setting', ['count', 2])
+      $('dualStatus').textContent = await act('gifPack', { member: 1, packId: 'sneki-snek', add: false })
+    } else {
+      $('dualStatus').textContent = await act('gifPack', { member: 0, packId: 'sneki-snek', add: true })
+    }
+    return
+  }
+  $('dualStatus').textContent = await act('gifPack', { member: 1, packId: 'sneki-snek', add: false })
+}
 $('reset').onclick = () => act('reset')
 $('demo').onclick = () => act('demo', $('simulation').value)
 $('end').onclick = () => act('demo', 'end')

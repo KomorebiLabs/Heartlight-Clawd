@@ -175,7 +175,7 @@ export class Life {
     if (!jobs[state]) return
     const [rank, id, rawText, duration = 180000] = jobs[state]
     const text = personaJobText(this.prefs, state, rawText)
-    this.sessions.set(session, { rank, id, text, until: now + duration, at: now })
+    this.sessions.set(session, { rank, id, text, kind: state, until: now + duration, at: now })
     this.routine = null
   }
   show(id, text, now, duration = 0) {

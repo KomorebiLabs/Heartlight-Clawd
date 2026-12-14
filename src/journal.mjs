@@ -34,8 +34,17 @@ export function validJournal(data) {
     Array.isArray(e.members) &&
     e.members.length <= 5 &&
     e.members.every((m) => m && Number.isInteger(m.id) && typeof m.name === 'string')
+  const vibeOk =
+    data?.vibe === undefined ||
+    (data.vibe &&
+      typeof data.vibe === 'object' &&
+      day(data.vibe.day) &&
+      ['tasks', 'subagents', 'errors', 'minutes'].every(
+        (k) => Number.isSafeInteger(data.vibe[k]) && data.vibe[k] >= 0,
+      ))
   return (
     data &&
+    vibeOk &&
     Number.isSafeInteger(data.serial) &&
     data.stamps &&
     Object.keys(data.stamps).every(
@@ -116,6 +125,11 @@ const lines = {
   赛后合影: '跑了两场比赛，终于有了第一张合照。',
   藏起来的点心: '翻出藏了很久的点心，给老朋友留了半份。',
   星空之约: '把同一颗星星拍进照片，约好明年再来。',
+  RGB与护眼模式: '灯效开太亮把同伴晃晕了，最后一起切回护眼雷蛇绿。',
+  小黄鸭还是小绿蛇: '对着小黄鸭卡壳的 Bug，被 Sneki 一口咬住顺利全绿。',
+  一起种棵树: 'Clawd 和 Sneki 约好一起给桌角的小森林浇水。',
+  谁更酷: '像素墨镜配小礼帽，双主角互相竖起了大拇指。',
+  深夜排位与加班: '一只戴着北海巨妖盯终端，一只端着咖啡敲代码，并肩收工。',
 }
 
 export class Journal {
@@ -146,6 +160,21 @@ export class Journal {
       award,
     )
     if (close) this.data.stamps.friends = now
+  }
+  recordVibe(now, delta = {}) {
+    const day = localDay(now)
+    if (!this.data.vibe || this.data.vibe.day !== day) {
+      this.data.vibe = { day, tasks: 0, subagents: 0, errors: 0, minutes: 0 }
+    }
+    let changed = false
+    for (const k of ['tasks', 'subagents', 'errors', 'minutes']) {
+      const n = Math.floor(delta[k] || 0)
+      if (n > 0) {
+        this.data.vibe[k] += n
+        changed = true
+      }
+    }
+    if (changed) this.revision++
   }
   add(at, group, title, text, art, award) {
     const { pages, stamps } = this.data

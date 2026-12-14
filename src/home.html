@@ -25,6 +25,11 @@
           <span id="bond" class="pill"></span>
         </div>
         <div class="row meta"><span id="days"></span><span id="activity"></span></div>
+        <div class="row" id="dualBar" hidden style="margin: 6px 0 2px; font-size: 12px">
+          <span id="dualStatus" class="muted"></span>
+          <div class="fill"></div>
+          <button id="summonDual" hidden style="padding: 3px 9px; font-size: 12px">🐍 召唤 Sneki 搭档</button>
+        </div>
         <button id="scene" title="轻点切换海湾活动"></button>
         <div class="row sectiontitle">
           <h2>一起做点什么</h2>
@@ -82,6 +87,7 @@
             <p id="memoryLine"></p>
           </div>
         </div>
+        <div id="vibeSummary" hidden></div>
         <div id="journalHint" class="note" role="status"></div>
         <div id="moments"></div>
       </section>

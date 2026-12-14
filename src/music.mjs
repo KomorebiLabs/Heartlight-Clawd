@@ -65,3 +65,36 @@ export function soundtrack(view, prefs) {
     if (i % 2 === 0) pluck([-12, -17, -19, -12][Math.floor(i / 8) % 4], start + i * beat, true)
   }
 }
+
+// Gentle, zero-asset Web Audio cues for key Vibe Coding moments (respects sound & quiet settings).
+export function playCue(kind, prefs) {
+  if (!kind || !prefs?.sound || prefs.quiet || typeof AudioContext !== 'function') return
+  const pattern =
+    kind === 'permission'
+      ? [
+          [659.25, 0, 0.14, 'sine', 0.04],
+          [880.0, 0.14, 0.18, 'sine', 0.04],
+        ]
+      : kind === 'done'
+        ? [
+            [523.25, 0, 0.16, 'triangle', 0.036],
+            [783.99, 0.12, 0.24, 'triangle', 0.036],
+          ]
+        : null
+  if (!pattern) return
+  const audio = new AudioContext()
+  const base = audio.currentTime + 0.02
+  for (const [freq, offset, dur, type, peak] of pattern) {
+    const osc = audio.createOscillator(),
+      gain = audio.createGain()
+    osc.type = type
+    osc.frequency.value = freq
+    gain.gain.setValueAtTime(0.0001, base + offset)
+    gain.gain.linearRampToValueAtTime(peak, base + offset + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, base + offset + dur)
+    osc.connect(gain).connect(audio.destination)
+    osc.start(base + offset)
+    osc.stop(base + offset + dur + 0.02)
+  }
+  setTimeout(() => audio.close().catch(() => {}), 520)
+}

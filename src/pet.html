@@ -85,6 +85,40 @@
         color: #44d62c;
         text-shadow: 0 0 6px #44d62c88, 1px 1px #111;
       }
+      #aura {
+        position: absolute;
+        left: 28%;
+        width: 44%;
+        bottom: 4%;
+        height: 2.5px;
+        border-radius: 99px;
+        opacity: 0.9;
+        animation: aura-pulse 2.1s ease-in-out infinite;
+      }
+      #aura.think {
+        background: #5ca8ff;
+        box-shadow: 0 0 6px #5ca8ffaa;
+      }
+      #aura.write {
+        background: #f59e42;
+        box-shadow: 0 0 6px #f59e42aa;
+      }
+      #aura.run {
+        background: #44d62c;
+        box-shadow: 0 0 7px #44d62cbb;
+      }
+      #aura.alert {
+        background: #ff5b57;
+        box-shadow: 0 0 8px #ff5b57cc;
+        animation-duration: 0.85s;
+      }
+      .resting #aura {
+        animation: none;
+      }
+      @keyframes aura-pulse {
+        0%, 100% { opacity: 0.48; transform: scaleX(0.92); }
+        50% { opacity: 1; transform: scaleX(1.04); }
+      }
       #still .breath {
         animation-duration: var(--breath);
         animation-delay: var(--offset);
@@ -242,6 +276,7 @@
           <img id="hat" hidden /><img id="art" hidden />
         </div>
         <div id="hearts" hidden><i>♥</i><i>♥</i><i>♥</i></div>
+        <div id="aura" hidden></div>
       </div>
       <div id="spark" hidden>♥</div>
     </main>

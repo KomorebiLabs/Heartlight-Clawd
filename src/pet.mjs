@@ -1,5 +1,5 @@
 import { poses } from './pose.mjs'
-import { soundtrack } from './music.mjs'
+import { soundtrack, playCue } from './music.mjs'
 import idle from './idle.mjs'
 const $ = (id) => document.getElementById(id)
 const main = document.querySelector('main')
@@ -27,9 +27,13 @@ window.desk.onState((state) => {
         : ''
   actor.style.translate = '0 ' + -(view.lift || 0) + 'px'
   soundtrack(view, prefs)
+  playCue(state.cue, prefs)
   actor.classList.toggle('squint', !!view.squint)
   actor.classList.toggle('sneki', prefs.persona === 'sneki')
   $('hearts').hidden = !view.hearts
+  const aura = $('aura')
+  aura.hidden = !state.signalTone
+  aura.className = state.signalTone || ''
   stage.show(state)
 })
 window.desk.onLook((x, y) => {

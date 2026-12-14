@@ -110,7 +110,33 @@ export const duets = {
     ['life_photo_polaroid', 'emo_wish_star', '许个愿，再拍下来。'],
     ['life_post_letter', 'emo_high_five', '明年还在这里见。'],
   ],
+  RGB与护眼模式: [
+    ['emo_smug_shades', 'emo_awe', 'RGB 拉满，亮不亮？'],
+    ['emo_dizzy', 'emo_giggle', '嘶…把你晃晕啦？'],
+    ['dev_dark_mode', 'code_passed', '就用护眼雷蛇绿吧！'],
+  ],
+  小黄鸭还是小绿蛇: [
+    ['code_duck', 'emo_confused', '这行 Bug 到底在哪…'],
+    ['dev_bug_hunt', 'dev_bug_squash', '嘶！我帮你咬住它了！'],
+    ['code_passed', 'dev_lgtm', '测试全绿，雷蛇绿！'],
+  ],
+  一起种棵树: [
+    ['life_water_plant', 'emo_awe', '嘶～Go Green，一起种棵树？'],
+    ['emo_happy_skip', 'life_water_plant', '我来给小芽浇水！'],
+    ['sea_sparkler_heart', 'emo_high_five', '约定好保护这片桌角森林！'],
+  ],
+  谁更酷: [
+    ['emo_smug_shades', 'emo_proud_chest', '看我的像素墨镜！'],
+    ['emo_wink', 'emo_smug_shades', '我也不差，比一比？'],
+    ['emo_thumbs_up', 'emo_high_five', '双主角一样酷！'],
+  ],
+  深夜排位与加班: [
+    ['vibe_headphones', 'code_coffee', '戴上耳机，再来杯热的？'],
+    ['desk_typing', 'dev_terminal', '你写逻辑，我盯终端！'],
+    ['emo_yawn', 'stretch_tall', '收工，明天继续！'],
+  ],
 }
+export const dualLeadDuets = ['RGB与护眼模式', '小黄鸭还是小绿蛇', '一起种棵树', '谁更酷', '深夜排位与加班']
 export const milestones = ['藏起来的点心', '星空之约']
 export const followups = {
   氛围编程夜: '换台电脑试试',
@@ -154,6 +180,14 @@ export function chooseDuet(pair, record, index) {
   const fresh = (title) =>
     !record?.recent?.includes(title) &&
     pair.every((a, i) => !a.life.mind.m.recent.includes(duets[title][0][i]))
+  const hasDualLead =
+    pair.some((a) => a.life.prefs.persona === 'sneki') && pair.some((a) => a.life.prefs.persona !== 'sneki')
+  if (hasDualLead) {
+    for (let offset = 0; offset < dualLeadDuets.length; offset++) {
+      const title = dualLeadDuets[(index + offset) % dualLeadDuets.length]
+      if (fresh(title)) return title
+    }
+  }
   for (const a of pair) {
     const { trait, m } = a.life.mind
     const title = m.hunger > 60 ? '早餐分享' : preferred[trait]

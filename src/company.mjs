@@ -301,6 +301,7 @@ export class Company {
       return chosen
     }
     if (state === 'subagent_start') {
+      this.journal.recordVibe(now, { subagents: 1 })
       const owner = this.actors.find((a) => a.life.sessions.has(session)) || pickPet()
       owner.life.event(session, 'subagent', now)
       if (this.actors.length > 1) {
@@ -333,12 +334,16 @@ export class Company {
         return existing
       }
       existing.life.event(session, state, now)
+      if (state === 'permission' || state === 'done') existing.cue = { kind: state, at: now }
+      if (state === 'error' || state === 'limit') this.journal.recordVibe(now, { errors: 1 })
       if (state === 'done') {
         const started = this.sessionStart.get(session)
+        const mins = started ? Math.min(15, Math.max(1, Math.round((now - started) / 60000))) : 1
+        this.journal.recordVibe(now, { tasks: 1, minutes: mins })
         if (started && now - started >= 5 * 60000) {
           this.journal.add(now, [existing], '并肩编程', '一起敲代码、查资料，顺利收工啦。', 'code_passed')
-          this.sessionStart.set(session, now)
         }
+        this.sessionStart.set(session, now)
       }
       return existing
     }
@@ -346,6 +351,9 @@ export class Company {
     const chosen = pickPet()
     if (!this.sessionStart.has(session)) this.sessionStart.set(session, now)
     chosen.life.event(session, state, now)
+    if (state === 'permission' || state === 'done') chosen.cue = { kind: state, at: now }
+    if (state === 'error' || state === 'limit') this.journal.recordVibe(now, { errors: 1 })
+    if (state === 'done') this.journal.recordVibe(now, { tasks: 1, minutes: 1 })
     return chosen
   }
   assign(a, plan, now) {

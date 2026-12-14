@@ -289,6 +289,7 @@ function refresh(force = false, readyActor) {
         sleep: a.life.asleep,
         selected,
         names: company.actors.map((a) => a.life.prefs.name),
+        hasSneki: company.actors.some((a) => a.life.prefs.persona === 'sneki'),
         seen: catalog.length - company.rotation.left.size,
         canPerch: !!readWindow,
       })

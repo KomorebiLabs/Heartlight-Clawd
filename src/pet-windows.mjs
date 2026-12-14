@@ -11,6 +11,14 @@ const labels = {
   yawn: '打哈欠',
 }
 
+export function signalToneFor(kind) {
+  if (!kind) return ''
+  if (kind === 'permission' || kind === 'error' || kind === 'limit') return 'alert'
+  if (kind === 'write' || kind === 'plan' || kind === 'todo') return 'write'
+  if (kind === 'run' || kind === 'subagent' || kind === 'done' || kind === 'subdone') return 'run'
+  return 'think'
+}
+
 export function describe(a) {
   const item = a.life.items.get(a.view.id)
   const asset = item
@@ -218,9 +226,20 @@ export class PetWindows {
     if (impact) entry.contact = a.touchdownAt
     const launch = m?.type === 'hop' && entry.launchAt !== m.start
     if (launch) entry.launchAt = m.start
-    force ||= entry.facing !== facing || entry.still !== still || !!impact || launch
+    const rawCue = a.cue && entry.cueAt !== a.cue.at ? a.cue.kind : null
+    if (rawCue) entry.cueAt = a.cue.at
+    const cue = quiet ? null : rawCue
+    const signalTone = !quiet && a.life.sessions.size > 0 && a.view.kind ? signalToneFor(a.view.kind) : ''
+    force ||=
+      entry.facing !== facing ||
+      entry.still !== still ||
+      !!impact ||
+      launch ||
+      !!cue ||
+      entry.signalTone !== signalTone
     entry.facing = facing
     entry.still = still
+    entry.signalTone = signalTone
     const layout = spriteBox(a.body)
     const changed = layout.size !== entry.layout?.size || layout.top !== entry.layout.top
     entry.layout = layout
@@ -271,6 +290,8 @@ export class PetWindows {
       facing,
       impact,
       launch,
+      cue,
+      signalTone,
       still,
       member: a.id,
       prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco, persona },

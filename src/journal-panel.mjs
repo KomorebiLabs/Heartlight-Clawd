@@ -63,6 +63,25 @@ export function journalPanel($, act, catalogReady) {
       }
       return
     }
+    const vibeEl = $('vibeSummary')
+    if (vibeEl) {
+      const v = data.vibe
+      const showVibe =
+        !pins &&
+        !awards &&
+        v &&
+        v.day === localDay(Date.now()) &&
+        (v.tasks || v.subagents || v.errors || v.minutes)
+      vibeEl.hidden = !showVibe
+      if (showVibe) {
+        const parts = []
+        if (v.tasks) parts.push('完成 ' + v.tasks + ' 轮任务')
+        if (v.subagents) parts.push('协同 ' + v.subagents + ' 次子代理')
+        if (v.errors) parts.push('踩扁 ' + v.errors + ' 个报错')
+        if (v.minutes) parts.push('并肩约 ' + v.minutes + ' 分钟')
+        vibeEl.textContent = '今日 Vibe Coding · ' + parts.join(' · ')
+      }
+    }
     const page = data.pages.find((p) => p.day === day.value)
     const source = pins ? data.pins : page?.items || []
     const items = source.filter((e) => !who.value || e.members.some((m) => m.id === Number(who.value)))
