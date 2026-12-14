@@ -20,6 +20,7 @@ import {
 } from '../src/care.mjs'
 import { LlmConfigStore } from '../src/llm-store.mjs'
 import { buildTrayMenu } from '../src/tray-menu.mjs'
+import { renderBayScene, pickBayActivity } from '../src/bay-scene.mjs'
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../assets/catalog.json', import.meta.url)))
 const area = { id: 'main', x: 0, y: 0, width: 1440, height: 900 }
@@ -257,4 +258,36 @@ test('partner pack preserves declared trait (Sneki imp) and tray menu builder in
     quit: () => {},
   })
   assert.ok(captured.some((item) => item.label && item.label.includes('暖心话')))
+})
+
+test('bay scene renders Sneki pixel sprites across all 4 activities plus coding, warm-night and weekend layers', () => {
+  assert.equal(pickBayActivity({ period: 'morning', seed: 1, hour: 9, coding: true }), 'laptop')
+  assert.equal(
+    pickBayActivity({ period: 'morning', seed: 1, hour: 9, coding: true, manualActivity: 'garden' }),
+    'garden',
+  )
+
+  const plain = renderBayScene({ width: 132, period: 'noon', activity: 'fishing', hasSneki: false })
+  assert.equal(plain.includes('data-bay-sneki'), false)
+  assert.equal(plain.includes('weekend-tent'), false)
+  assert.equal(plain.includes('night-warmth'), false)
+  assert.ok(plain.endsWith('</g></svg>'))
+
+  const expectedModes = { fishing: 'shades', laptop: 'coding', garden: 'garden', sleep: 'sleep' }
+  for (const [act, mode] of Object.entries(expectedModes)) {
+    const svg = renderBayScene({
+      width: 132,
+      period: act === 'sleep' ? 'night' : 'noon',
+      activity: act,
+      hasSneki: true,
+      coding: act === 'laptop',
+      nightGlow: act === 'sleep',
+      weekend: act === 'fishing',
+    })
+    assert.ok(svg.includes('data-bay-sneki="' + mode + '"'), 'Missing Sneki sprite for ' + act)
+    assert.ok(svg.endsWith('</g></svg>'))
+    if (act === 'laptop') assert.ok(svg.includes('VIBE LIVE'))
+    if (act === 'fishing') assert.ok(svg.includes('weekend-tent'))
+    if (act === 'sleep') assert.ok(svg.includes('night-warmth'))
+  }
 })

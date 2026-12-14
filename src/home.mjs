@@ -4,7 +4,8 @@ import { companionPanel } from './companion-panel.mjs'
 import { gifPanel } from './gif-panel.mjs'
 import { traits, winner } from './temper.mjs'
 import { ranges } from './preferences.mjs'
-import { ACTIVITIES, periodAt, pickActivity, sceneSvg } from '../vendor/scene.mjs'
+import { ACTIVITIES, periodAt, pickBayActivity, renderBayScene } from './bay-scene.mjs'
+import { isWeekendDay } from './care.mjs'
 import { modes, plans, statusNames } from './presence.mjs'
 import { toys } from './playground.mjs'
 import { gatherings } from './gatherings.mjs'
@@ -196,20 +197,42 @@ function paintCompany() {
     : '跟随全队时，它会自己找伙伴玩。'
   companions.paint(state)
 }
-let state, hold, updateGallery, sceneKey, activity
+let state, hold, updateGallery, sceneKey, activity, manualActivity
+const bayLabels = { fishing: '海湾钓鱼', laptop: '并肩码字', garden: '桌角种花', sleep: '夜风小憩' }
 function paintScene(next = false) {
   const d = new Date(),
     period = periodAt(d.getHours(), d.getMinutes())
   const seed = Math.floor(d.getTime() / 120000)
+  const hasSneki = !!state.hasSneki
+  const coding = (state.claudeStatus?.activeSessions || 0) > 0
+  const nightGlow = state.resolvedTheme === 'dark'
+  const weekend = isWeekendDay(d.getTime())
   $('greet').textContent =
     { morning: '早呀', noon: '午安', dusk: '傍晚好', night: '晚上好' }[period] + '，' + state.prefs.owner
-  if (sceneKey === period + seed && !next) return
-  sceneKey = period + seed
-  activity = next
-    ? ACTIVITIES[(ACTIVITIES.indexOf(activity) + 1) % 4]
-    : pickActivity(period, seed, d.getHours())
+  if (next) manualActivity = ACTIVITIES[(ACTIVITIES.indexOf(activity) + 1) % ACTIVITIES.length]
+  else if (coding) manualActivity = null
+  const nextKey = [period, seed, hasSneki, coding, nightGlow, weekend, manualActivity || ''].join('|')
+  if (sceneKey === nextKey && !next) return
+  sceneKey = nextKey
+  activity = pickBayActivity({ period, seed, hour: d.getHours(), coding, manualActivity })
   const tab = $('arcade').hidden ? 'scene' : 'postcard'
-  $(tab).innerHTML = sceneSvg({ width: 132, period, activity, t: Date.now() / 1000 })
+  $(tab).innerHTML = renderBayScene({
+    width: 132,
+    period,
+    activity,
+    t: Date.now() / 1000,
+    hasSneki,
+    coding,
+    nightGlow,
+    weekend,
+  })
+  if (tab === 'scene') {
+    $('scene').title =
+      (hasSneki ? 'Clawd × Sneki 海湾 · ' : '木漏日海湾 · ') +
+      (bayLabels[activity] || '日常') +
+      (coding ? '（Vibe Coding 联动中）' : '') +
+      ' · 轻点切换'
+  }
 }
 const homeArt = Array.from(all('#actions img'), (img) => [img, img.getAttribute('src')])
 function tab(name) {
