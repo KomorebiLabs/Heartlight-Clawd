@@ -31,7 +31,7 @@ export function describe(a) {
   const asset = item
     ? (a.life.prefs.dark && item.dark) || item.file
     : 'assets/' + a.view.id + (['idle', 'drag', 'roam'].includes(a.view.id) ? '.svg' : '.apng')
-  return { ...a.view, asset, label: item?.title || labels[a.view.id] }
+  return { ...a.view, asset, label: a.view.directTitle || item?.title || labels[a.view.id] }
 }
 
 // The native grab frame stays square. Only the painted image, petting and

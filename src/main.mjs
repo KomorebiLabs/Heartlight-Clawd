@@ -660,7 +660,7 @@ async function action(name, value, source = active()) {
       const target = company.actors.find((m) => m.life.prefs.persona !== 'sneki') || source
       if (!target) return
       target.life.prefs.nap = false
-      target.life.show('emo_nihao', '看我表演吧！', Date.now(), 9000)
+      target.life.show('emo_nihao', '看我表演「' + emote.title + '」！', Date.now(), 9000)
       target.life.reaction.directAsset = emote.file
       target.life.reaction.directTitle = emote.title
       break
@@ -764,7 +764,7 @@ async function action(name, value, source = active()) {
     }
     case 'playGif': {
       if (pets.hidden) visible(true)
-      const { key, packFile, slot } = value || {}
+      const { key, packFile, slot, title } = value || {}
       let target = company.actors.find((m) => m.life.prefs.persona === 'sneki' && m.life.prefs.gifSet)
       if (!target && source?.life.prefs.gifSet) target = source
       if (!target) {
@@ -788,7 +788,12 @@ async function action(name, value, source = active()) {
         }
       }
       if (!chosenKey) chosenKey = gifs.available(target.life.prefs.gifSet?.[slot || 'idle'])[0]
-      target.life.show('emo_nihao', '嘶～看我表演吧！', Date.now(), 10000)
+      const label =
+        (typeof title === 'string' && title.trim()) ||
+        (packFile && SNEKI_FILE_TITLES[packFile]) ||
+        ''
+      target.life.show('emo_nihao', label ? '嘶～看我表演「' + label + '」！' : '嘶～看我表演吧！', Date.now(), 10000)
+      if (label) target.life.reaction.directTitle = label
       if (chosenKey) {
         target.life.reaction.directGif = chosenKey
         target.life.reaction.directSlot = slot || 'react'
