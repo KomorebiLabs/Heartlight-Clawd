@@ -4,7 +4,7 @@ import { exposed, explore, transit, collide } from './explore.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
-import { personaJobText } from './persona.mjs'
+import { personaJobText, personaLine } from './persona.mjs'
 import { Presence, quietViews } from './presence.mjs'
 import { Life, menu } from './life.mjs'
 import { Journal, localDay } from './journal.mjs'
@@ -447,7 +447,7 @@ export class Company {
     if (!this.presence.calm && (name === 'tap' || name === 'stroke')) {
       if (now < a.waitForPat) {
         a.waitForPat = 0
-        a.life.show('emo_lovestruck', '嘿嘿，也有我的份。', now, 3800)
+        a.life.show('emo_lovestruck', personaLine(a.life.prefs, 'jealous', '嘿嘿，也有我的份。'), now, 3800)
         a.life.reaction.hearts = true
       } else if (name === 'stroke' || a.life.taps === 3)
         this.social.attention(this.actors, this.prefs, now, a)
@@ -887,7 +887,7 @@ export class Company {
       ) {
         const mind = a.life.mind
         if (mind.trait === 'clingy' || mind.m.attachment > 45 || mind.m.social > 78) {
-          a.life.show('emo_pretty_please', '可以摸摸我吗？', now, 6800)
+          a.life.show('emo_pretty_please', personaLine(a.life.prefs, 'wantPat', '可以摸摸我吗？'), now, 6800)
           a.view = a.life.reaction
         }
         mind.nextPat = now + 240000

@@ -30,6 +30,7 @@ window.desk.onState((state) => {
   playCue(state.cue, prefs)
   actor.classList.toggle('squint', !!view.squint)
   actor.classList.toggle('sneki', prefs.persona === 'sneki')
+  $('spark').classList.toggle('sneki', prefs.persona === 'sneki')
   $('hearts').hidden = !view.hearts
   const aura = $('aura')
   aura.hidden = !state.signalTone

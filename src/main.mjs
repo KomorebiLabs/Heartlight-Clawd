@@ -233,6 +233,7 @@ function refresh(force = false, readyActor) {
         nap: personal.nap,
         plan: personal.plan,
         trait: personal.trait,
+        persona: personal.persona,
         gifSet: personal.gifSet,
         gifScale: personal.gifScale ?? 100,
         gait: personal.gait ?? 'smooth',

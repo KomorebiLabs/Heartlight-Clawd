@@ -132,8 +132,19 @@
         box-shadow: 0 0 8px #ff5b57cc;
         animation-duration: 0.85s;
       }
+      #aura.chroma {
+        background: linear-gradient(90deg, #44d62c, #00e5ff, #b967ff, #44d62c);
+        background-size: 240% 100%;
+        box-shadow: 0 0 7px rgba(68, 214, 44, 0.55);
+        animation: chroma-flow 3.8s linear infinite;
+      }
       .resting #aura {
         animation: none;
+      }
+      @keyframes chroma-flow {
+        0% { background-position: 0% 50%; opacity: 0.82; }
+        50% { background-position: 100% 50%; opacity: 1; }
+        100% { background-position: 200% 50%; opacity: 0.82; }
       }
       @keyframes aura-pulse {
         0%, 100% { opacity: 0.48; transform: scaleX(0.92); }
@@ -343,6 +354,10 @@
         color: #fc7061;
         text-shadow: 1px 1px #fff;
         animation: pop 0.86s ease-out forwards;
+      }
+      #spark.sneki {
+        color: #44d62c;
+        text-shadow: 0 0 6px #44d62c88, 1px 1px #111;
       }
       @keyframes jump {
         25% {

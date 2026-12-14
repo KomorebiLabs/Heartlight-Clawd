@@ -230,9 +230,9 @@ export class Life {
           this.show(ack.action, ack.text, now, 4200)
           this.reaction.hearts = true
           return { ackedCare: true, text: ack.text }
-        } else if (this.taps >= 4) this.show('dizzy', '等等，星星在转…', now, 4000)
-        else if (this.taps === 3) this.show('emo_shock_jump', '哇！', now, 3000)
-        else if (this.taps === 2) this.show('emo_ticklish', '哈哈，好痒！', now, 3200)
+        } else if (this.taps >= 4) this.show('dizzy', personaLine(p, 'dizzy', '等等，星星在转…'), now, 4000)
+        else if (this.taps === 3) this.show('emo_shock_jump', personaLine(p, 'shock', '哇！'), now, 3000)
+        else if (this.taps === 2) this.show('emo_ticklish', personaLine(p, 'tickle', '哈哈，好痒！'), now, 3200)
         else {
           const contextual = context && zone !== 'hold' && this.random() < 0.45
           const signature = this.mind.habit.pat
@@ -242,7 +242,9 @@ export class Life {
               : this.mind.pickAction(contextual ? context : pats[zone], this.random)
           this.show(
             id,
-            contextual ? '一起呀！' : personaAnswer(p, zone, (l) => this.pick(l), this.pick(answers[zone])),
+            contextual
+              ? personaLine(p, 'contextualTap', '一起呀！')
+              : personaAnswer(p, zone, (l) => this.pick(l), this.pick(answers[zone])),
             now,
             Math.max(this.items.get(id).ms, 3500),
           )
@@ -297,13 +299,15 @@ export class Life {
         p.focusEnd = value ? now + value * 60000 : 0
         this.show(
           value ? 'dev_pomodoro' : 'emo_relieved',
-          value ? '这段时间我陪你。' : '先休息一下吧。',
+          value
+            ? personaLine(p, 'focusStart', '这段时间我陪你。')
+            : personaLine(p, 'focusEnd', '先休息一下吧。'),
           now,
           4000,
         )
         break
       case 'hat':
-        this.show('idle', '这顶怎么样？', now, 8000)
+        this.show('idle', personaLine(p, 'hat', '这顶怎么样？'), now, 8000)
         break
       case 'land':
         this.show('idle', personaLine(p, 'land', '着陆！'), now, 2600)

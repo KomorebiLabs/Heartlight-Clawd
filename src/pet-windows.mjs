@@ -229,7 +229,16 @@ export class PetWindows {
     const rawCue = a.cue && entry.cueAt !== a.cue.at ? a.cue.kind : null
     if (rawCue) entry.cueAt = a.cue.at
     const cue = quiet ? null : rawCue
-    const signalTone = !quiet && a.life.sessions.size > 0 && a.view.kind ? signalToneFor(a.view.kind) : ''
+    const chroma =
+      persona === 'sneki' &&
+      !quiet &&
+      !p.eco &&
+      (a.view.music || a.view.id === 'emo_smug_shades' || a.view.id === 'emo_victory_dance' || a.view.id === 'code_passed')
+    const signalTone = !quiet && a.life.sessions.size > 0 && a.view.kind
+      ? signalToneFor(a.view.kind)
+      : chroma
+        ? 'chroma'
+        : ''
     const edgeHidden = !!(a.view.peek || a.view.sidePeek || a.view.conceal || m?.type === 'climb')
     const airborne = !!(a.drag || m?.type === 'air' || m?.type === 'hop' || m?.type === 'travel')
     const shadow = edgeHidden ? 'none' : airborne ? 'air' : 'ground'

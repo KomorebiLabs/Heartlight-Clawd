@@ -268,6 +268,7 @@ function tick() {
 window.desk.onState((next) => {
   state = next
   document.body.dataset.theme = next.resolvedTheme || 'light'
+  document.body.dataset.lead = next.prefs?.persona === 'sneki' ? 'sneki' : 'clawd'
   book.setMemberArt(next.memberArt)
   if (!$('journal').hidden) book.update(next.journalRevision)
   const { prefs: p, view, link } = state
@@ -363,10 +364,14 @@ window.desk.onState((next) => {
       dualBar.hidden = false
       $('dualStatus').textContent = '🦀 Clawd × 🐍 Sneki 双主角在线 · 专属剧场已解锁'
       $('summonDual').hidden = true
+      const swap = $('swapLead')
+      swap.hidden = state.names.length < 2
+      swap.textContent = p.persona === 'sneki' ? '🦀 切到 Clawd' : '🐍 切到 Sneki'
     } else if (hasSnekiPack) {
       dualBar.hidden = false
       $('dualStatus').textContent = '本地已备好雷蛇 Sneki（25 状态）'
       $('summonDual').hidden = false
+      $('swapLead').hidden = true
     } else dualBar.hidden = true
   }
   $('sleep').textContent = state.sleep ? '叫醒它' : '打个盹'
@@ -498,6 +503,11 @@ $('llmTest').onclick = async () => {
   }
   const res = await act('llmTest')
   $('llmNotice').textContent = res?.detail || '测试完成。'
+}
+$('swapLead').onclick = () => {
+  if (!state || state.names.length < 2) return
+  const nextIdx = (state.selected + 1) % state.names.length
+  act('select', nextIdx)
 }
 $('summonDual').onclick = async () => {
   if (state.prefs.count < 2) {

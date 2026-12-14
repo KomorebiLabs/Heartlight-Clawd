@@ -993,3 +993,22 @@ body[data-theme='dark'] #hats button.active {
   background: #3b2922;
   color: #f39a7d;
 }
+
+/* Subtle emerald accent when Sneki is the focused lead in the home panel */
+body[data-lead='sneki'] .pill {
+  color: #246c1d;
+  background: #e1f4df;
+}
+body[data-lead='sneki'] #activity {
+  color: #26781f;
+}
+body[data-lead='sneki'] #activity:before {
+  background: #44d62c;
+}
+body[data-lead='sneki'][data-theme='dark'] .pill {
+  color: #6df058;
+  background: #1f3320;
+}
+body[data-lead='sneki'][data-theme='dark'] #activity {
+  color: #6df058;
+}

@@ -8,6 +8,7 @@ import { GifLibrary, scanPartnerPacks } from '../src/gif-library.mjs'
 import { Company } from '../src/company.mjs'
 import { Life } from '../src/life.mjs'
 import { PetWindows } from '../src/pet-windows.mjs'
+import { SNEKI_CHAT } from '../src/persona.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const catalog = JSON.parse(fs.readFileSync(new URL('../assets/catalog.json', import.meta.url)))
@@ -184,4 +185,68 @@ test('PetWindows mirrors only text-free custom roam art marked in gifFlip', asyn
   a.life.prefs.gifSet = { idle: keyB, roam: keyB }
   pw.render(a, c.prefs, true, false, false)
   assert.equal(sent.at(-1).view.canFlip, undefined)
+})
+
+test('Sneki expanded chat, multi-tap lines, GIF slot precision and subtle Chroma aura work cleanly', () => {
+  const ids = new Set(catalog.map((i) => i.id))
+  assert.ok(SNEKI_CHAT.length >= 14)
+  for (const [, actionId, text] of SNEKI_CHAT) {
+    assert.ok(ids.has(actionId), 'Unknown Sneki chat action ID: ' + actionId)
+    assert.ok(text.trim().length > 4)
+  }
+
+  // Verify newly added precision GIF slot mappings for Sneki stickers
+  assert.equal(expression({ id: 'emo_smug_shades' }), 'celebrate')
+  assert.equal(expression({ id: 'life_water_plant' }), 'play')
+  assert.equal(expression({ id: 'dev_bug_squash' }), 'work')
+  assert.equal(expression({ id: 'stretch_tall' }), 'tired')
+  assert.equal(expression({ id: 'life_noodle_slurp' }), 'snack')
+
+  // Multi-tap and focus lines stay in Sneki's voice
+  const sneki = new Life(catalog, { persona: 'sneki', name: 'Sneki', autoSleep: false }, () => 0.1, baseTime)
+  sneki.interact('tap', 'head', baseTime + 100)
+  sneki.interact('tap', 'head', baseTime + 300)
+  assert.match(sneki.reaction.text, /七寸/)
+  sneki.interact('tap', 'head', baseTime + 500)
+  assert.match(sneki.reaction.text, /尾巴/)
+  sneki.interact('tap', 'head', baseTime + 700)
+  assert.match(sneki.reaction.text, /蚊香圈/)
+  sneki.interact('focus', 25, baseTime + 1000)
+  assert.match(sneki.reaction.text, /全绿/)
+
+  // Chroma aura activates only for Sneki celebratory/music poses when not quiet or eco
+  const sent = []
+  const fakeWin = () => ({
+    setAlwaysOnTop() {},
+    once() {},
+    showInactive() {},
+    hide() {},
+    setBounds() {},
+    setIgnoreMouseEvents() {},
+    setShape() {},
+    isDestroyed: () => false,
+    destroy() {},
+    loadFile: () => Promise.resolve(),
+    webContents: {
+      setWindowOpenHandler() {},
+      once() {},
+      on() {},
+      send: (_, payload) => sent.push(payload),
+    },
+  })
+  const c = new Company(
+    catalog,
+    { count: 1, mode: 'free', autoSleep: false, persona: 'sneki', name: 'Sneki' },
+    () => area,
+    baseTime,
+  )
+  const a = c.actors[0]
+  const pw = new PetWindows(fakeWin, 'pet.html')
+  pw.shared = false
+  pw.reconcile(c.actors, c.prefs)
+  a.view = { id: 'emo_smug_shades', text: '酷！' }
+  pw.render(a, c.prefs, true, false, false)
+  assert.equal(sent.at(-1).signalTone, 'chroma')
+  pw.render(a, { ...c.prefs, eco: true }, true, false, false)
+  assert.equal(sent.at(-1).signalTone, '')
 })

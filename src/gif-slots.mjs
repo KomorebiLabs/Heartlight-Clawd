@@ -46,7 +46,7 @@ const groups = {
   greet: 'emo_nihao wake astro_wave code_hello code_bye',
   pat: 'emo_lovestruck emo_self_hug emo_heart_pound emo_blow_kiss emo_comfort emo_pretty_please',
   celebrate:
-    'emo_joy_burst emo_victory_dance emo_thumbs_up emo_high_five emo_proud_chest code_passed code_lgtm dev_lgtm dev_test_suite dev_ship_it sea_party_popper sport_podium',
+    'emo_joy_burst emo_victory_dance emo_thumbs_up emo_high_five emo_proud_chest emo_smug_shades emo_wink emo_giggle emo_happy_skip sea_sparkler_heart code_passed code_lgtm dev_lgtm dev_test_suite dev_ship_it sea_party_popper sport_podium',
   confused:
     'emo_confused emo_facepalm emo_mind_blown desk_think code_thinking code_plan code_compact code_error dev_rubber_duck code_bug',
   startled: 'emo_shock_jump emo_scared emo_nervous_sweat emo_panic_circles dev_sudo',
@@ -54,8 +54,11 @@ const groups = {
   shy: 'emo_shy emo_embarrassed emo_awkward',
   sad: 'emo_lonely emo_sad_shuffle emo_gloom emo_sob_fountain emo_heartbreak emo_sulk_cloud code_limit',
   angry: 'emo_boiling emo_grumpy_pout emo_tantrum emo_furious_stomp emo_jealous',
-  tired: 'yawn emo_yawn emo_bored_sigh',
+  tired: 'yawn emo_yawn emo_bored_sigh stretch_tall code_sleep',
   coffee: 'desk_coffee code_coffee tea_sip tea_talk',
+  snack: 'cook_pancake life_noodle_slurp life_dumpling_steam life_cake_strawberry life_donut_toss',
+  work: 'dev_dark_mode dev_bug_hunt dev_bug_squash dev_terminal code_todo',
+  play: 'life_water_plant sport_warmup',
 }
 const byAction = new Map()
 for (const id of activityPools[0]) byAction.set(id, 'snack')

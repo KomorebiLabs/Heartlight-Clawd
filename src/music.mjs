@@ -69,17 +69,29 @@ export function soundtrack(view, prefs) {
 // Gentle, zero-asset Web Audio cues for key Vibe Coding moments (respects sound & quiet settings).
 export function playCue(kind, prefs) {
   if (!kind || !prefs?.sound || prefs.quiet || typeof AudioContext !== 'function') return
+  const sneki = prefs.persona === 'sneki'
   const pattern =
     kind === 'permission'
-      ? [
-          [659.25, 0, 0.14, 'sine', 0.04],
-          [880.0, 0.14, 0.18, 'sine', 0.04],
-        ]
-      : kind === 'done'
+      ? sneki
         ? [
-            [523.25, 0, 0.16, 'triangle', 0.036],
-            [783.99, 0.12, 0.24, 'triangle', 0.036],
+            [783.99, 0, 0.12, 'triangle', 0.035],
+            [1046.5, 0.12, 0.16, 'sine', 0.036],
           ]
+        : [
+            [659.25, 0, 0.14, 'sine', 0.04],
+            [880.0, 0.14, 0.18, 'sine', 0.04],
+          ]
+      : kind === 'done'
+        ? sneki
+          ? [
+              [587.33, 0, 0.12, 'triangle', 0.032],
+              [783.99, 0.09, 0.14, 'triangle', 0.032],
+              [1046.5, 0.18, 0.22, 'sine', 0.032],
+            ]
+          : [
+              [523.25, 0, 0.16, 'triangle', 0.036],
+              [783.99, 0.12, 0.24, 'triangle', 0.036],
+            ]
         : null
   if (!pattern) return
   const audio = new AudioContext()
