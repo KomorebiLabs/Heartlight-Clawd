@@ -109,14 +109,23 @@ export function reply(message, pick) {
 
 // Higher priority events interrupt lower ones across concurrent Claude sessions.
 const jobs = {
+  permission: [10, 'dev_sudo', '等你点确认哦！', 90000],
   error: [8, 'code_error', '遇到个小麻烦', 8000],
+  limit: [8, 'code_limit', '额度有点告急…', 14000],
   wait: [7, 'code_thinking', '在等你看看', 45000],
+  compact: [6, 'code_compact', '整理记忆，压缩上下文…', 25000],
+  subagent: [5, 'code_subagents', '叫伙伴一起来查！', 25000],
+  plan: [5, 'code_plan', '正在拟定计划', 60000],
+  todo: [4, 'code_todo', '更新待办清单', 20000],
   run: [4, 'dev_terminal', '运行中'],
   write: [3, 'desk_typing', '正在写代码'],
   read: [3, 'dev_docs_scroll', '读一读文档'],
   search: [3, 'dev_bug_hunt', '正在查找'],
   think: [2, 'code_thinking', '思考中'],
+  start: [2, 'code_hello', '开工啦！', 7000],
   done: [1, 'code_passed', '完成啦！', 8000],
+  subdone: [1, 'code_lgtm', '查完啦！', 5500],
+  bye: [1, 'code_bye', '收工，拜拜～', 5000],
 }
 const pats = {
   head: ['emo_shy', 'emo_self_hug', 'emo_wink', 'emo_daydream', 'emo_blow_kiss', 'emo_embarrassed'],

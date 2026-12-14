@@ -282,8 +282,24 @@ window.desk.onState((next) => {
   $('focus').textContent = p.focusEnd ? '结束' : '开始'
   $('count').textContent = '已完成 ' + p.focuses + ' 次'
   $('record').textContent = '最高分 ' + p.high
-  $('linked').textContent = link === 'on' ? '已开启' : '未开启'
-  $('unlink').hidden = link !== 'on'
+  const cs = state.claudeStatus
+  $('linked').textContent = cs?.global
+    ? '已接入全局（App & CLI · ' + cs.events + '/' + cs.total + '）'
+    : link === 'on'
+      ? '单次监听中'
+      : '未开启'
+  $('linkGlobal').textContent = cs?.global ? '刷新全局钩子' : '一键接入 App & CLI'
+  $('unlinkGlobal').hidden = !cs?.global && !cs?.partial
+  $('unlink').hidden = link !== 'on' || !!cs?.global
+  const rosterEl = $('claudeRoster')
+  if (cs?.roster?.length) {
+    rosterEl.hidden = false
+    rosterEl.textContent =
+      '当前活跃会话（' +
+      cs.activeSessions +
+      '）：' +
+      cs.roster.map((r) => r.name + ' · ' + r.task).join(' / ')
+  } else rosterEl.hidden = true
   all('[data-key]').forEach((input) => {
     const v = input.dataset.key === 'login' ? state.login : p[input.dataset.key]
     if (input.type === 'checkbox') input.checked = v
@@ -305,6 +321,16 @@ $('close').onclick = () => act('close')
 $('reset').onclick = () => act('reset')
 $('demo').onclick = () => act('demo', $('simulation').value)
 $('end').onclick = () => act('demo', 'end')
+$('linkGlobal').onclick = async () => {
+  $('hint').textContent = (await act('linkGlobal', true)) || '已接入全局 Claude Code。'
+}
+$('unlinkGlobal').onclick = async () => {
+  $('hint').textContent = (await act('linkGlobal', false)) || '已清理全局钩子。'
+}
+$('linkTest').onclick = async () => {
+  $('hint').textContent = '正在测试本地管道连通性…'
+  $('hint').textContent = (await act('linkTest')) || '测试完成。'
+}
 for (const id of ['link', 'unlink'])
   $(id).onclick = async () => {
     const error = await act('link', id === 'link')

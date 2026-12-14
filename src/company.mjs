@@ -90,6 +90,10 @@ export class Company {
     this.anniversaries = buildAnniversaries(this.prefs.met, this.journal.data.stamps)
     this.workGreetDay = null
     this.lastBreakRemind = 0
+    this.sessionStart = new Map()
+  }
+  get hasActiveCodingSession() {
+    return this.actors.some((a) => a.life.sessions.size > 0)
   }
   get prefs() {
     return this.actors[0].life.prefs
@@ -282,19 +286,62 @@ export class Company {
     }
   }
   // Route concurrent coding-agent sessions across awake pets so multiple agents
-  // work in parallel, while keeping single-session behavior anchored on actors[0].
-  signal(session, state, now) {
+  // and subagents work in parallel, while keeping single-session behavior on actors[0].
+  signal(session, state, now, meta = {}) {
     if (!this.actors.length) return null
+    const pickPet = (exclude) => {
+      const awake = this.actors.filter((a) => a !== exclude && !a.life.prefs.nap && !a.life.asleep)
+      const fallback = this.actors.filter((a) => a !== exclude)
+      const pool = awake.length ? awake : fallback.length ? fallback : this.actors
+      let chosen = pool[0]
+      for (const a of pool) if (a.life.sessions.size < chosen.life.sessions.size) chosen = a
+      return chosen
+    }
+    if (state === 'subagent_start') {
+      const owner = this.actors.find((a) => a.life.sessions.has(session)) || pickPet()
+      owner.life.event(session, 'subagent', now)
+      if (this.actors.length > 1) {
+        const subKey = 'sub:' + (meta.subagent || session)
+        const helper = this.actors.find((a) => a.life.sessions.has(subKey)) || pickPet(owner)
+        helper.life.event(subKey, 'search', now)
+        return helper
+      }
+      return owner
+    }
+    if (state === 'subagent_stop') {
+      const subKey = 'sub:' + (meta.subagent || session)
+      const helper = this.actors.find((a) => a.life.sessions.has(subKey))
+      if (helper) {
+        helper.life.event(subKey, 'end', now)
+        if (!helper.life.sessions.size && !helper.life.prefs.nap)
+          helper.life.show('code_lgtm', '查完啦！', now, 4200)
+      }
+      const owner = this.actors.find((a) => a.life.sessions.has(session))
+      if (owner) owner.life.event(session, 'think', now)
+      return helper || owner || null
+    }
     const existing = this.actors.find((a) => a.life.sessions.has(session))
     if (existing) {
+      if (state === 'end') {
+        existing.life.event(session, 'end', now)
+        this.sessionStart.delete(session)
+        if (!existing.life.sessions.size && !existing.life.prefs.nap && !this.prefs.focusEnd)
+          existing.life.show('code_bye', '收工，拜拜～', now, 4500)
+        return existing
+      }
       existing.life.event(session, state, now)
+      if (state === 'done') {
+        const started = this.sessionStart.get(session)
+        if (started && now - started >= 5 * 60000) {
+          this.journal.add(now, [existing], '并肩编程', '一起敲代码、查资料，顺利收工啦。', 'code_passed')
+          this.sessionStart.set(session, now)
+        }
+      }
       return existing
     }
     if (state === 'end') return null
-    const awake = this.actors.filter((a) => !a.life.prefs.nap && !a.life.asleep)
-    const pool = awake.length ? awake : this.actors
-    let chosen = pool[0]
-    for (const a of pool) if (a.life.sessions.size < chosen.life.sessions.size) chosen = a
+    const chosen = pickPet()
+    if (!this.sessionStart.has(session)) this.sessionStart.set(session, now)
     chosen.life.event(session, state, now)
     return chosen
   }
@@ -687,7 +734,13 @@ export class Company {
       this.pending = null
       this.social.stop(now)
     } else if (!calm && !this.pending) {
-      if (p.social && this.presence.state === 'away' && now >= this.partyAt && !this.social.pair) {
+      if (
+        p.social &&
+        this.presence.state === 'away' &&
+        !this.hasActiveCodingSession &&
+        now >= this.partyAt &&
+        !this.social.pair
+      ) {
         const host = this.actors.find(
           (a) => !a.life.asleep && !a.life.prefs.plan && !a.drag && !a.life.sessions.size,
         )

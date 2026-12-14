@@ -74,7 +74,8 @@ let selected = 0,
   lastLook = 0,
   lastIdle = 0,
   lastFriend = 0,
-  lastJournal = 0
+  lastJournal = 0,
+  lastPermBalloon = 0
 const active = () => company.actors[selected]
 const options = {
   show: false,
@@ -194,6 +195,7 @@ function refresh(force = false, readyActor) {
   if (panel && !panel.isDestroyed() && (panel.isVisible() || force)) {
     const a = active(),
       personal = a.life.prefs
+    const activeSessions = company.actors.reduce((sum, m) => sum + m.life.sessions.size, 0)
     const key = JSON.stringify([
       selected,
       a.view,
@@ -206,6 +208,7 @@ function refresh(force = false, readyActor) {
       !!social.pair,
       social.change,
       lastJournal,
+      activeSessions,
     ])
     if (force || lastPanel !== key || (inspect && now - lastInspect > 900)) {
       lastInspect = now
@@ -268,6 +271,19 @@ function refresh(force = false, readyActor) {
           })),
         view: describe(a),
         link: p.linked ? 'on' : 'off',
+        claudeStatus: claude
+          ? {
+              ...claude.status(),
+              activeSessions,
+              roster: company.actors
+                .filter((m) => m.life.sessions.size > 0)
+                .map((m) => ({
+                  name: m.life.prefs.name,
+                  count: m.life.sessions.size,
+                  task: describe(m).text || describe(m).label,
+                })),
+            }
+          : null,
         sleep: a.life.asleep,
         selected,
         names: company.actors.map((a) => a.life.prefs.name),
@@ -632,6 +648,37 @@ async function action(name, value, source = active()) {
       }
       break
     }
+    case 'linkGlobal': {
+      try {
+        if (value) {
+          const res = claude.enableGlobal()
+          p.linked = true
+          result =
+            '已一键接入 Claude Code（App & CLI 共用，共 ' +
+            res.count +
+            ' 路事件，' +
+            (res.mode === 'exec' ? '极速直连' : '便携模式') +
+            '）。已备份原配置，重启 Claude 即可生效。'
+        } else {
+          claude.disableGlobal()
+          for (const a of company.actors) a.life.sessions.clear()
+          p.linked = false
+          result = '已清理全局钩子并关闭联动，原有其他 Claude 配置完整保留。'
+        }
+      } catch (error) {
+        return error.message
+      }
+      break
+    }
+    case 'linkTest': {
+      try {
+        const res = await claude.selfTest()
+        refresh(true)
+        return res.detail
+      } catch (error) {
+        return error.message
+      }
+    }
     case 'activity':
       if (pets.hidden) visible(true)
       result = company.activity(source, value, Date.now())
@@ -710,11 +757,34 @@ async function start() {
       console.warn('窗口感知不可用，保留桌面重力', err.message)
     }
   }
-  claude = integration(data, process.execPath, (sid, state) => {
-    company.signal(sid, state, Date.now())
+  claude = integration(data, process.execPath, (sid, state, meta) => {
+    const now = Date.now()
+    company.signal(sid, state, now, meta)
+    if (
+      state === 'permission' &&
+      !p.quiet &&
+      process.platform === 'win32' &&
+      now - lastPermBalloon >= 15000
+    ) {
+      lastPermBalloon = now
+      tray?.displayBalloon({
+        title: 'Claude Code 等你确认',
+        content: '桌宠提醒：有一个操作正在等你批准哦。',
+        silent: true,
+      })
+    }
     refresh()
   })
-  if (p.linked) claude.enable()
+  const hookInfo = claude.status()
+  if (hookInfo.global || hookInfo.partial) {
+    try {
+      claude.enableGlobal()
+      p.linked = true
+    } catch (err) {
+      console.warn('Claude 全局钩子自愈跳过', err.message)
+      if (p.linked) claude.enable()
+    }
+  } else if (p.linked) claude.enable()
   ipcMain.handle('action', (event, name, value) => {
     if (name === 'gifInk') {
       const actor = pets.actorFor(event.sender)

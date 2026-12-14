@@ -319,19 +319,33 @@
         <div class="row link">
           <b>Claude Code</b><span id="linked" class="muted"></span>
           <div class="fill"></div>
-          <button id="link">复制启动命令</button><button id="unlink">关闭</button>
+          <button id="linkGlobal" class="primary">一键接入 App &amp; CLI</button>
+          <button id="linkTest">测试连通</button>
         </div>
+        <div class="row link" style="margin-top: 6px">
+          <button id="link">复制单次命令</button>
+          <button id="unlinkGlobal">清理全局钩子</button>
+          <button id="unlink">关闭监听</button>
+        </div>
+        <p class="muted" id="claudeRoster" hidden style="margin: 6px 0 2px"></p>
         <p class="muted" id="hint" style="margin-bottom: 10px">
-          仅联动用此命令启动的会话，不修改 Claude 配置。
+          一键接入会自动备份并安全增量写入 ~/.claude/settings.json，同时适配 Claude Code App、CLI 与 IDE 插件；也可只复制单次启动命令。
         </p>
         <div class="row">
           <select id="simulation" aria-label="模拟工作状态">
+            <option value="start">开工打招呼</option>
             <option value="think">思考</option>
+            <option value="plan">计划模式</option>
+            <option value="todo">更新待办</option>
             <option value="write">写代码</option>
             <option value="run">运行命令</option>
             <option value="read">阅读</option>
             <option value="search">搜索</option>
+            <option value="subagent">召唤子代理</option>
+            <option value="compact">上下文压缩</option>
+            <option value="permission">等待授权确认</option>
             <option value="wait">等待回应</option>
+            <option value="limit">额度告急</option>
             <option value="error">出错</option>
             <option value="done">完成</option></select
           ><button id="demo">模拟动作</button><button id="end">停止模拟</button>
