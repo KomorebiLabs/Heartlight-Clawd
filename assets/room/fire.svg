@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path fill="#F4900C" d="M35 19c0-2.062-.367-4.039-1.04-5.868-.46 5.389-3.333 8.157-6.335 6.868-2.812-1.208-.917-5.917-.777-8.164.236-3.809-.012-8.169-6.931-11.794 2.875 5.5.333 8.917-2.333 9.125-2.958.231-5.667-2.542-4.667-7.042-3.238 2.386-3.332 6.402-2.333 9 1.042 2.708-.042 4.958-2.583 5.208-2.84.28-4.418-3.041-2.963-8.333C2.52 10.965 1 14.805 1 19c0 9.389 7.611 17 17 17s17-7.611 17-17z"/><path fill="#FFCC4D" d="M28.394 23.999c.148 3.084-2.561 4.293-4.019 3.709-2.106-.843-1.541-2.291-2.083-5.291s-2.625-5.083-5.708-6c2.25 6.333-1.247 8.667-3.08 9.084-1.872.426-3.753-.001-3.968-4.007C7.352 23.668 6 26.676 6 30c0 .368.023.73.055 1.09C9.125 34.124 13.342 36 18 36s8.875-1.876 11.945-4.91c.032-.36.055-.722.055-1.09 0-2.187-.584-4.236-1.606-6.001z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Warm campfire ground glow -->
+  <ellipse cx="32" cy="52" rx="26" ry="8" fill="#ff9e42" opacity=".24"/>
+  <ellipse cx="32" cy="55" rx="22" ry="5" fill="#211610" opacity=".24"/>
+  <!-- Crossed wooden logs -->
+  <rect x="11" y="44" width="42" height="8" rx="4" transform="rotate(11 32 48)" fill="#9c613d" stroke="#3b2b22" stroke-width="2.2"/>
+  <rect x="11" y="44" width="42" height="8" rx="4" transform="rotate(-11 32 48)" fill="#b3734a" stroke="#3b2b22" stroke-width="2.2"/>
+  <!-- Pebbles ring -->
+  <ellipse cx="14" cy="54" rx="5.5" ry="3.5" fill="#8b837d" stroke="#3b2b22" stroke-width="1.8"/>
+  <ellipse cx="26" cy="56.5" rx="6" ry="3.6" fill="#a39b94" stroke="#3b2b22" stroke-width="1.8"/>
+  <ellipse cx="39" cy="56.5" rx="6" ry="3.6" fill="#8b837d" stroke="#3b2b22" stroke-width="1.8"/>
+  <ellipse cx="50" cy="54" rx="5.5" ry="3.5" fill="#a39b94" stroke="#3b2b22" stroke-width="1.8"/>
+  <!-- Layered warm cozy flames -->
+  <path d="M32 10c6 8 15 15 15 27 0 8.5-6.5 14-15 14s-15-5.5-15-14c0-7 3.5-12 7.5-16.5-.5 4 1.5 6 3 6.5C26 20 28.5 14 32 10z" fill="#ef6a3b" stroke="#3b2b22" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M32 21c4.5 5.5 9.5 10.5 9.5 18 0 5.5-4 9.5-9.5 9.5s-9.5-4-9.5-9.5c0-4.5 2.5-8 5-11 0 2.5 1.2 4 2.2 4.3C28.8 27 30 23.5 32 21z" fill="#fca63d"/>
+  <path d="M32 32c2.5 3.2 5 6 5 10 0 3.2-2.2 5.5-5 5.5s-5-2.3-5-5.5c0-3 1.8-6 5-10z" fill="#fff0a6"/>
+  <!-- Floating sparks -->
+  <circle cx="21" cy="17" r="2" fill="#ffd166"/>
+  <circle cx="44" cy="15" r="1.7" fill="#ffe49e"/>
+  <circle cx="37" cy="9" r="1.5" fill="#fca63d"/>
+</svg>

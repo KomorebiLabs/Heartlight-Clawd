@@ -275,7 +275,15 @@ export class PetWindows {
     if (!force && !changed && entry.key === key) return
     entry.key = key
     const view = describe(a)
-    const custom = gifSet && this.gifs?.resolve(gifSet, view, (entry.choices ??= {}))
+    let custom = null
+    if (gifSet && this.gifs) {
+      if (view.directGif && this.gifs.info(view.directGif)) {
+        const info = this.gifs.info(view.directGif)
+        custom = { key: view.directGif, slot: view.directSlot || 'react', ...info }
+      } else {
+        custom = this.gifs.resolve(gifSet, view, (entry.choices ??= {}))
+      }
+    }
     entry.gifKey = custom?.key
     const old = entry.art
     entry.gifSlot = custom?.slot

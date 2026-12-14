@@ -1,1 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path stroke="#dda15c" stroke-width="6" d="M12 3v31M26 3v31"/><path stroke="#995c42" stroke-width="4" d="M1 2h34M1 18h18M20 26h16M2 34h32"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <ellipse cx="32" cy="60.5" rx="24" ry="2.8" fill="#1e1612" opacity=".2"/>
+  <!-- Sisal scratching posts -->
+  <rect x="17" y="10" width="9" height="46" rx="2" fill="#ddb584" stroke="#3b2b22" stroke-width="2"/>
+  <rect x="38" y="10" width="9" height="46" rx="2" fill="#ddb584" stroke="#3b2b22" stroke-width="2"/>
+  <path d="M18.5 16h6M18.5 22h6M18.5 28h6M18.5 34h6M18.5 40h6M18.5 46h6M39.5 16h6M39.5 22h6M39.5 28h6M39.5 34h6M39.5 40h6M39.5 46h6" stroke="#b98a57" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- Dangling green yarn toy -->
+  <path d="M51 11v12" stroke="#7c5d46" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="51" cy="25" r="4.2" fill="#59c956" stroke="#2c3b28" stroke-width="1.8"/>
+  <path d="M49.2 23.6c1.2-.8 2.5-.6 3.5.4" fill="none" stroke="#b6f5b0" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Mid stepping platforms -->
+  <rect x="6" y="34" width="24" height="6.5" rx="3" fill="#c78b5e" stroke="#3b2b22" stroke-width="2"/>
+  <rect x="8" y="32" width="20" height="3.2" rx="1.6" fill="#fff6e8" stroke="#3b2b22" stroke-width="1.6"/>
+  <rect x="34" y="43" width="24" height="6.5" rx="3" fill="#c78b5e" stroke="#3b2b22" stroke-width="2"/>
+  <rect x="36" y="41" width="20" height="3.2" rx="1.6" fill="#fff6e8" stroke="#3b2b22" stroke-width="1.6"/>
+  <!-- Top perch deck aligned tightly to y=1 for pet standing physics -->
+  <rect x="6" y="4.5" width="52" height="7" rx="3.2" fill="#c78b5e" stroke="#3b2b22" stroke-width="2.2"/>
+  <rect x="9" y="1.5" width="46" height="4.5" rx="2.2" fill="#fff7ea" stroke="#3b2b22" stroke-width="1.8"/>
+  <!-- Base plate -->
+  <rect x="7" y="53" width="50" height="7" rx="3" fill="#b3784d" stroke="#3b2b22" stroke-width="2.2"/>
+</svg>

@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path d="M6 21h24l-3 14H9z" fill="#c3754a"/><path fill="#8d5039" d="M4 19h28v5H4z"/><ellipse fill="#593827" cx="18" cy="19" rx="14" ry="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <ellipse cx="32" cy="58.5" rx="18" ry="3" fill="#1e1612" opacity=".2"/>
+  <!-- Rich soil mound -->
+  <ellipse cx="32" cy="36.5" rx="15" ry="4.5" fill="#6b4832" stroke="#3b2b22" stroke-width="1.8"/>
+  <circle cx="27" cy="36" r="1.2" fill="#8b6347"/>
+  <circle cx="36" cy="35.5" r="1" fill="#8b6347"/>
+  <!-- Terracotta pot body & rim -->
+  <path d="M17 39h30l-4 18c-.4 1.5-1.6 2.5-3.2 2.5H24.2c-1.6 0-2.8-1-3.2-2.5L17 39z" fill="#d47654" stroke="#3b2b22" stroke-width="2.2" stroke-linejoin="round"/>
+  <rect x="13" y="33" width="38" height="7" rx="3" fill="#e28b69" stroke="#3b2b22" stroke-width="2.2"/>
+  <path d="M17 35.5h28" stroke="#f4b59a" stroke-width="1.4" stroke-linecap="round"/>
+</svg>

@@ -1,1 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path fill="#CCD6DD" d="M36 22c0 2.209-1.791 4-4 4H4c-2.209 0-4-1.791-4-4V4c0-2.209 1.791-4 4-4h28c2.209 0 4 1.791 4 4v18z"/><path fill="#5DADEC" d="M4 4h28v18H4z"/><path fill="#CCD6DD" d="M13 26h10v6H13z"/><path fill="#9AAAB4" d="M13 26h10v2H13z"/><path fill="#E1E8ED" d="M36 33c0-1.657-1.343-3-3-3H3c-1.657 0-3 1.343-3 3s1.343 3 3 3h30c1.657 0 3-1.343 3-3z"/><path fill="#F5F8FA" d="M3 32h2v2H3zm4 0h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zm4 0h2v2h-2zm4 0h2v2h-2zm4 0h2v2h-2zm4 0h2v2h-2z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <ellipse cx="32" cy="59.5" rx="25" ry="3.2" fill="#1e1612" opacity=".2"/>
+  <!-- Wooden desk legs & crossbar -->
+  <rect x="10" y="38" width="5" height="20" rx="2" fill="#b47b52" stroke="#3b2b22" stroke-width="2"/>
+  <rect x="49" y="38" width="5" height="20" rx="2" fill="#b47b52" stroke="#3b2b22" stroke-width="2"/>
+  <rect x="14" y="48" width="36" height="4" rx="1.5" fill="#9a6440" stroke="#3b2b22" stroke-width="1.8"/>
+  <!-- Tabletop -->
+  <rect x="5" y="34" width="54" height="7" rx="3" fill="#d9a173" stroke="#3b2b22" stroke-width="2.2"/>
+  <path d="M8 36.2h48" stroke="#f0c79e" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Monitor stand & dark bezel screen -->
+  <rect x="27" y="28" width="10" height="6" rx="1.5" fill="#464b54" stroke="#23262b" stroke-width="1.8"/>
+  <rect x="22" y="32" width="20" height="3" rx="1.5" fill="#59606b" stroke="#23262b" stroke-width="1.6"/>
+  <rect x="14" y="8" width="36" height="22" rx="3.5" fill="#2c3038" stroke="#1e2024" stroke-width="2.2"/>
+  <rect x="17" y="11" width="30" height="16" rx="1.8" fill="#141923"/>
+  <!-- Code lines (Clawd sky-blue & amber + Sneki Razer-green) -->
+  <path d="M20 15h8" stroke="#6cb4ee" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M31 15h6" stroke="#44d62c" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20 19h13" stroke="#f6bd60" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M36 19h7" stroke="#6cb4ee" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20 23h6" stroke="#44d62c" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M29 23h10" stroke="#e5989b" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Mechanical keyboard with subtle green strip -->
+  <rect x="19" y="32" width="21" height="4.2" rx="1.6" fill="#353941" stroke="#1e2024" stroke-width="1.5"/>
+  <path d="M21.5 34h16" stroke="#44d62c" stroke-width="1.1" stroke-dasharray="2.2 1.8" stroke-linecap="round"/>
+  <!-- Warm coffee mug -->
+  <rect x="46" y="27" width="8" height="7.5" rx="2" fill="#fff7ec" stroke="#3b2b22" stroke-width="1.8"/>
+  <path d="M54 29c2.2 0 2.2 3.5 0 3.5" fill="none" stroke="#3b2b22" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M48.5 24.5c0-1.5 1.2-1.8 1.2-3.2M51.5 24.5c0-1.2 1-1.5 1-2.8" fill="none" stroke="#f2d2b6" stroke-width="1.3" stroke-linecap="round"/>
+</svg>

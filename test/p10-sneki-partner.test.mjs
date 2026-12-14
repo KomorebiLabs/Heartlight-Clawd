@@ -185,6 +185,11 @@ test('PetWindows mirrors only text-free custom roam art marked in gifFlip', asyn
   a.life.prefs.gifSet = { idle: keyB, roam: keyB }
   pw.render(a, c.prefs, true, false, false)
   assert.equal(sent.at(-1).view.canFlip, undefined)
+
+  // Direct GIF playback from Sneki gallery renders the exact requested GIF key.
+  a.view = { id: 'emo_nihao', text: '表演！', directGif: keyA, directSlot: 'celebrate' }
+  pw.render(a, c.prefs, true, false, false)
+  assert.equal(sent.at(-1).view.asset, lib.info(keyA).url)
 })
 
 test('Sneki expanded chat, multi-tap lines, GIF slot precision and subtle Chroma aura work cleanly', () => {

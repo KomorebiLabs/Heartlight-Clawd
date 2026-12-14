@@ -305,6 +305,43 @@ nav button.active,
 .filters {
   margin: 12px 0;
 }
+#gallerySwitch {
+  margin-top: 8px;
+  padding: 3px;
+  background: #f1ebde;
+  border-radius: 12px;
+  gap: 4px;
+}
+#gallerySwitch button {
+  flex: 1;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+#gallerySwitch button[aria-pressed='true'] {
+  background: #fffefa;
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+#gallerySwitch button[data-gwho='sneki'][aria-pressed='true'] {
+  color: #277e1f;
+}
+body[data-theme='dark'] #gallerySwitch {
+  background: #28231f;
+}
+body[data-theme='dark'] #gallerySwitch button[aria-pressed='true'] {
+  background: #362e29;
+  color: #f39a7d;
+  box-shadow: none;
+}
+body[data-theme='dark'] #gallerySwitch button[data-gwho='sneki'][aria-pressed='true'] {
+  color: #6df058;
+}
+.tile img.custom {
+  image-rendering: auto;
+}
 #search {
   flex: 1;
 }

@@ -11,17 +11,22 @@
     position: absolute;
     pointer-events: none;
   }
+  img {
+    filter: drop-shadow(0 2px 3px rgba(24, 16, 12, 0.24));
+  }
   div {
-    background: #c8875eab;
-    border-radius: 3px;
-    box-shadow: 0 2px #69462b66;
+    background: linear-gradient(180deg, #deb083, #b97d4f);
+    border: 1px solid #4a3324b8;
+    border-radius: 4px;
+    box-shadow: 0 2px 4px rgba(34, 21, 14, 0.34);
   }
   .seat {
-    transform-origin: 50% 6%;
+    transform-origin: 50% 10%;
     background:
-      linear-gradient(#67ad9f 0 0) center 72% / 60% 10% no-repeat,
-      linear-gradient(#ffbc56 0 0) 28% 20% / 4% 64% no-repeat,
-      linear-gradient(#ffbc56 0 0) 72% 20% / 4% 64% no-repeat;
+      linear-gradient(#6aa88e 0 0) center 70% / 48% 9% no-repeat,
+      linear-gradient(#3b2b22 0 0) center 75% / 48% 3% no-repeat,
+      linear-gradient(#8f6544 0 0) 34% 16% / 3.5% 58% no-repeat,
+      linear-gradient(#8f6544 0 0) 66% 16% / 3.5% 58% no-repeat;
   }
 </style>
 <body>

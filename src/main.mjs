@@ -649,6 +649,104 @@ async function action(name, value, source = active()) {
   switch (name) {
     case 'catalog':
       return catalog
+    case 'snekiGallery': {
+      const slotGroup = {
+        idle: '日常打招呼',
+        greet: '日常打招呼',
+        roam: '日常打招呼',
+        work: '办公学习',
+        read: '办公学习',
+        coffee: '吃喝玩乐',
+        snack: '吃喝玩乐',
+        music: '吃喝玩乐',
+        play: '吃喝玩乐',
+        react: '开心撒娇',
+        pat: '开心撒娇',
+        celebrate: '开心撒娇',
+        confused: '情绪表情',
+        startled: '情绪表情',
+        dizzy: '情绪表情',
+        shy: '情绪表情',
+        sad: '情绪表情',
+        angry: '情绪表情',
+        tired: '情绪表情',
+        sleep: '情绪表情',
+        drag: '攀爬跳跃',
+        climb: '攀爬跳跃',
+        hang: '攀爬跳跃',
+        peek: '攀爬跳跃',
+        jump: '攀爬跳跃',
+      }
+      const sneki =
+        company.actors.find((m) => m.life.prefs.persona === 'sneki' && m.life.prefs.gifSet) ||
+        (active().life.prefs.gifSet ? active() : null)
+      const items = []
+      const seenKey = new Set()
+      if (sneki?.life.prefs.gifSet) {
+        for (const [slot, slotLabel] of Object.entries(gifSlots)) {
+          const keys = gifs.available(sneki.life.prefs.gifSet[slot])
+          keys.forEach((key, idx) => {
+            if (seenKey.has(key)) return
+            seenKey.add(key)
+            const info = gifs.info(key)
+            if (!info?.url) return
+            items.push({
+              id: key,
+              key,
+              slot,
+              group: slotGroup[slot] || '日常打招呼',
+              title: slotLabel + (keys.length > 1 ? ' #' + (idx + 1) : ''),
+              url: info.url,
+              live: true,
+            })
+          })
+        }
+        return { live: true, name: sneki.life.prefs.name, items }
+      }
+      const pack = partnerPacks().find((pk) => pk.id === 'sneki-snek')
+      if (!pack) return { live: false, name: 'Sneki', items: [] }
+      const seenFile = new Set()
+      for (const [slot, slotLabel] of Object.entries(gifSlots)) {
+        const files = Array.isArray(pack.slots[slot]) ? pack.slots[slot] : []
+        files.forEach((fname, idx) => {
+          if (seenFile.has(fname)) return
+          seenFile.add(fname)
+          const full = path.join(pack.dir, fname)
+          if (!fs.existsSync(full)) return
+          items.push({
+            id: fname,
+            packFile: fname,
+            slot,
+            group: slotGroup[slot] || '日常打招呼',
+            title: slotLabel + (files.length > 1 ? ' #' + (idx + 1) : ''),
+            url: 'file:///' + full.replace(/\\/g, '/'),
+            live: false,
+          })
+        })
+      }
+      return { live: false, name: pack.name || 'Sneki', items }
+    }
+    case 'playGif': {
+      if (pets.hidden) visible(true)
+      const { key, slot, title } = value || {}
+      let target = company.actors.find((m) => m.life.prefs.persona === 'sneki' && m.life.prefs.gifSet)
+      if (!target && source?.life.prefs.gifSet) target = source
+      if (!target) {
+        const add = company.actors.length < 2 && !company.profiles[company.actors.length]
+        if (company.actors.length < 2 && !add) change('count', 2)
+        await applyGifPack({ member: add ? 0 : 1, packId: 'sneki-snek', add })
+        target = company.actors.find((m) => m.life.prefs.persona === 'sneki' && m.life.prefs.gifSet)
+      }
+      if (!target) return
+      target.life.prefs.nap = false
+      const chosenKey = key && gifs.info(key) ? key : gifs.available(target.life.prefs.gifSet?.[slot || 'idle'])[0]
+      target.life.show('emo_nihao', '嘶～看我表演「' + (title || gifSlots[slot] || '动作') + '」！', Date.now(), 10000)
+      if (chosenKey) {
+        target.life.reaction.directGif = chosenKey
+        target.life.reaction.directSlot = slot || 'react'
+      }
+      break
+    }
     case 'journal':
       return company.journal.data
     case 'pin':

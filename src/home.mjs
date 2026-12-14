@@ -342,7 +342,8 @@ window.desk.onState((next) => {
     members.value = state.selected
   }
   $('invite').disabled = p.count === 1
-  $('progress').textContent = '本轮日常 ' + state.seen + ' / 440'
+  if (document.querySelector('[data-gwho="clawd"]')?.getAttribute('aria-pressed') === 'true')
+    $('progress').textContent = '本轮日常 ' + state.seen + ' / 440'
   document.querySelector('[data-key=fullQuiet]').disabled = !state.canPerch
   document.querySelector('[data-key=perch]').disabled = !state.canPerch || !p.gravity
   $('platform').textContent = !state.canPerch
