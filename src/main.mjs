@@ -711,7 +711,7 @@ async function start() {
     }
   }
   claude = integration(data, process.execPath, (sid, state) => {
-    company.actors[0].life.event(sid, state, Date.now())
+    company.signal(sid, state, Date.now())
     refresh()
   })
   if (p.linked) claude.enable()

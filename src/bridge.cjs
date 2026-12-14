@@ -2,7 +2,14 @@
 const { createHash } = require('node:crypto')
 const net = require('node:net')
 
+const VALID_STATES = new Set(['think', 'read', 'search', 'write', 'run', 'wait', 'error', 'done', 'end'])
+const SEARCH_TOOLS = new Set(['Grep', 'Glob', 'WebSearch', 'WebFetch', 'grep_search', 'find_by_name', 'search_web'])
+const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'edit_file', 'write_file', 'write_to_file', 'apply_patch'])
+const RUN_TOOLS = new Set(['Bash', 'PowerShell', 'run_command', 'shell', 'terminal'])
+const READ_TOOLS = new Set(['Read', 'read_file', 'view_file'])
+
 function project(input) {
+  if (!input || typeof input !== 'object') return null
   const { hook_event_name: event, tool_name: tool, session_id: id } = input
   let state = {
     UserPromptSubmit: 'think',
@@ -13,14 +20,16 @@ function project(input) {
     PostToolUse: 'think',
   }[event]
   if (event === 'PreToolUse') {
-    if (['Grep', 'Glob', 'WebSearch', 'WebFetch'].includes(tool)) state = 'search'
-    else if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) state = 'write'
-    else if (['Bash', 'PowerShell'].includes(tool)) state = 'run'
-    else state = tool === 'Read' ? 'read' : 'think'
+    if (SEARCH_TOOLS.has(tool)) state = 'search'
+    else if (WRITE_TOOLS.has(tool)) state = 'write'
+    else if (RUN_TOOLS.has(tool)) state = 'run'
+    else state = READ_TOOLS.has(tool) ? 'read' : 'think'
+  } else if (!event && typeof input.state === 'string' && VALID_STATES.has(input.state)) {
+    state = input.state
   }
   if (!state) return null
   const session = createHash('sha256')
-    .update(id || 'local')
+    .update(String(id || 'local'))
     .digest('hex')
     .slice(0, 16)
   return { state, session }

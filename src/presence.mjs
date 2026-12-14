@@ -100,6 +100,8 @@ export class Presence {
     if (this.state === state) return false
     this.state = state
     this.since = now
+    if (state === 'study' || state === 'night') this.workSince ??= now
+    else if (['free', 'away', 'rest', 'play'].includes(state)) this.workSince = null
     return true
   }
   get parked() {

@@ -6,7 +6,7 @@ import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
 import { Presence, quietViews } from './presence.mjs'
 import { Life, menu } from './life.mjs'
-import { Journal } from './journal.mjs'
+import { Journal, localDay } from './journal.mjs'
 import { Rotation } from './rotation.mjs'
 import { gatherings } from './gatherings.mjs'
 import { Social } from './social.mjs'
@@ -53,6 +53,23 @@ function finishToss(a, now, placed) {
   a.toss = null
 }
 
+const milestones = [
+  [6, 'week', '相遇一周', '已经和你一起走过了七个日历日。', 'life_photo_polaroid'],
+  [29, 'month', '一月朝夕', '不知不觉已经相伴满三十天啦。', 'sea_party_popper'],
+  [99, 'hundred', '百日相伴', '一百个日日夜夜，谢谢你一直留着我们在桌角。', 'sea_sparkler_heart'],
+]
+const reunionPoses = ['emo_happy_skip', 'emo_high_five', 'emo_blow_kiss', 'emo_joy_burst']
+
+function buildAnniversaries(met, earned) {
+  return milestones
+    .filter(([, key]) => !earned[key])
+    .map(([days, key, title, text, art]) => {
+      const date = new Date(met)
+      date.setDate(date.getDate() + days)
+      return { at: date.setHours(0, 0, 0, 0), key, title, text, art }
+    })
+}
+
 // No Electron objects here. The same clock drives the real desktop and simulated tests.
 export class Company {
   constructor(catalog, saved, areaAt, now, random = Math.random) {
@@ -70,9 +87,9 @@ export class Company {
     this.presence = new Presence()
     this.last = now
     this.setCount(counts.includes(main.count) ? main.count : 2, now)
-    const anniversary = new Date(this.prefs.met)
-    anniversary.setDate(anniversary.getDate() + 6)
-    this.anniversary = this.journal.data.stamps.week ? Infinity : anniversary.setHours(0, 0, 0, 0)
+    this.anniversaries = buildAnniversaries(this.prefs.met, this.journal.data.stamps)
+    this.workGreetDay = null
+    this.lastBreakRemind = 0
   }
   get prefs() {
     return this.actors[0].life.prefs
@@ -116,12 +133,26 @@ export class Company {
       this.actors.push(a)
       this.place(a, life.prefs.position)
       if (!life.prefs.nap && !life.prefs.focusEnd) {
-        life.show(
-          id ? 'emo_high_five' : 'emo_nihao',
-          id ? '' : life.mind.absent > 86400000 ? '好久不见，想你啦。' : life.prefs.owner + '，我来啦！',
-          now,
-          3800 + id * 450,
-        )
+        const longAbsent = life.mind.absent >= 3 * 86400000
+        const pose = longAbsent
+          ? id
+            ? reunionPoses[(id - 1) % reunionPoses.length]
+            : 'emo_lovestruck'
+          : id
+            ? 'emo_high_five'
+            : 'emo_nihao'
+        const greeting = longAbsent
+          ? id === 0
+            ? '好久不见，大家都在等你呢！'
+            : id === 1
+              ? '终于回来啦！'
+              : ''
+          : id
+            ? ''
+            : life.mind.absent > 86400000
+              ? '好久不见，想你啦。'
+              : life.prefs.owner + '，我来啦！'
+        life.show(pose, greeting, now, (longAbsent ? 4600 : 3800) + id * 450)
         life.next = now + 6500 + id * 2200
       }
     }
@@ -230,10 +261,42 @@ export class Company {
             a.life.mind.remember('一起收工', now)
       }
     }
+    if (state.state === 'study' && !p.quiet && !p.focusEnd) {
+      const lead = this.actors[0]?.life
+      const day = localDay(now)
+      if (
+        lead &&
+        !lead.prefs.nap &&
+        !lead.prefs.plan &&
+        !lead.sessions.size &&
+        this.workGreetDay !== day &&
+        lead.mind.usualWorkHour() === new Date(now).getHours()
+      ) {
+        this.workGreetDay = day
+        lead.show('code_coffee', '到你平时开工的时间啦，热咖啡准备好咯。', now, 4800)
+      }
+    }
     if (state.state === 'welcome') {
       const host = this.actors.find((a) => !a.drag && !a.life.prefs.nap && !a.life.sessions.size)
       if (host && !this.social.pair) host.life.show('emo_nihao', '欢迎回来！', now, 4200)
     }
+  }
+  // Route concurrent coding-agent sessions across awake pets so multiple agents
+  // work in parallel, while keeping single-session behavior anchored on actors[0].
+  signal(session, state, now) {
+    if (!this.actors.length) return null
+    const existing = this.actors.find((a) => a.life.sessions.has(session))
+    if (existing) {
+      existing.life.event(session, state, now)
+      return existing
+    }
+    if (state === 'end') return null
+    const awake = this.actors.filter((a) => !a.life.prefs.nap && !a.life.asleep)
+    const pool = awake.length ? awake : this.actors
+    let chosen = pool[0]
+    for (const a of pool) if (a.life.sessions.size < chosen.life.sessions.size) chosen = a
+    chosen.life.event(session, state, now)
+    return chosen
   }
   assign(a, plan, now) {
     if (a.duet) this.social.stop(now)
@@ -573,9 +636,13 @@ export class Company {
     const dt = Math.min(0.05, elapsed / 1000)
     this.last = now
     const p = this.prefs
-    if (now >= this.anniversary) {
-      this.journal.add(now, [], '相遇一周', '已经和你一起走过了七个日历日。', 'life_photo_polaroid', 'week')
-      this.anniversary = Infinity
+    while (this.anniversaries.length && now >= this.anniversaries[0].at) {
+      const m = this.anniversaries.shift()
+      this.journal.add(now, [], m.title, m.text, m.art, m.key)
+      if (!hidden && !p.quiet && !p.focusEnd && m.key !== 'week') {
+        const lead = this.actors[0]?.life
+        if (lead && !lead.prefs.nap && !lead.sessions.size) lead.show(m.art, m.text, now, 5600)
+      }
     }
     const completingFocus = p.focusEnd && now >= p.focusEnd
     // A window, companion or mode change may take over on the exact tick
@@ -592,6 +659,21 @@ export class Company {
     this.adjust(now, hidden)
     const calm = this.presence.calm
     hidden ||= this.presence.state === 'present'
+    if (
+      !hidden &&
+      !p.quiet &&
+      !p.focusEnd &&
+      (this.presence.state === 'study' || this.presence.state === 'night') &&
+      this.presence.workSince &&
+      now - this.presence.workSince >= 90 * 60000 &&
+      now - this.lastBreakRemind >= 90 * 60000
+    ) {
+      const lead = this.actors[0]?.life
+      if (lead && !lead.prefs.nap && !lead.prefs.plan && !lead.sessions.size && !(lead.reaction?.until > now)) {
+        this.lastBreakRemind = now
+        lead.show('stretch_tall', '已经连续忙好久啦，起来伸个懒腰喝口水吧。', now, 5500)
+      }
+    }
     this.suspended = hidden || this.presence.state === 'pause'
     checkVisits(this, now, hidden)
     if (hidden || p.pass) for (const a of this.actors) if (a.drag) this.gesture(a, 'cancel')

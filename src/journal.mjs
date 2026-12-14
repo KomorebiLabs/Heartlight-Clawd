@@ -10,6 +10,8 @@ export const stamps = {
   bloom: ['春天来信', '把花盆养到开花'],
   rebound: ['借力一跳', '把弹力球投到蹦床上'],
   week: ['七日之约', '相遇后的第七天或以后再见'],
+  month: ['一月朝夕', '相遇满三十个日历日'],
+  hundred: ['百日相伴', '相遇满一百个日历日'],
 }
 const two = (n) => String(n).padStart(2, '0')
 export function localDay(at) {

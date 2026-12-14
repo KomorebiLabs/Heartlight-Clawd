@@ -146,6 +146,10 @@ export class Temper {
       this.learn('scholar')
     }
   }
+  usualWorkHour() {
+    const best = winner(this.m.hours)
+    return best !== undefined && this.m.hours[best] >= 3 ? Number(best) : null
+  }
   touch(now) {
     this.m.touches++
     this.m.patted = now
