@@ -96,7 +96,12 @@ export function explore(team, now) {
       return
     }
   }
-  if (!choices.length && !support) return
+  if (!choices.length && !support) {
+    if (screenClimb(team, now, { force: true, actor: a })) {
+      team.nextTrip = now + ((18000 + team.random() * 12000) * 2) / p.activityLevel
+    }
+    return
+  }
   team.nextTrip = now + ((15500 + team.random() * 12000) * 2) / p.activityLevel
   // Prefer a short crossing from the current perch. Leave occasional
   // longer trips possible, and don't cluster every pet on the same roof.
@@ -159,6 +164,67 @@ export function explore(team, now) {
     if (target !== undefined) body.jump(goal, target, now)
   }
 }
+
+// Autonomous or manual screen-edge climb: climbs up the left or right display edge,
+// peeks out, and probabilistically either slips (real gravity fall + bounce) or climbs safely down.
+export function screenClimb(team, now, { force = false, actor = null, slipProbability = 0.45 } = {}) {
+  const p = team.prefs
+  if (!p.gravity || !p.roam || p.mini) return false
+  if (!force) {
+    if (team.pending || team.social.pair) return false
+    const hour = new Date(now).getHours()
+    if (p.autoSleep && (hour >= 22 || hour < 7)) return false
+    if (now < (team.nextScreenClimb ??= now + 28000)) return false
+    team.nextScreenClimb = now + ((34000 + team.random() * 28000) * 2) / Math.max(1, p.activityLevel)
+  }
+  const pool = actor ? [actor] : team.actors
+  const candidates = pool.filter(
+    (a) =>
+      !a.drag &&
+      !a.duet &&
+      !a.body.motion &&
+      !(now < a.gripUntil) &&
+      !a.life.asleep &&
+      !a.life.prefs.nap &&
+      !a.life.prefs.plan &&
+      !a.life.sessions.size &&
+      (force ||
+        (!(
+          a.life.routine?.theme &&
+          a.life.routine.until > now &&
+          (team.presence.state !== 'play' || !a.life.routine.story)
+        ) &&
+          !(a.life.reaction?.until > now) &&
+          !(now < a.manualUntil))) &&
+      a.body.area.height >= 260,
+  )
+  if (!candidates.length) return false
+  const a = candidates[Math.floor(team.random() * candidates.length)]
+  const body = a.body
+  const { b, area } = body
+  const midX = area.x + (area.width - b.width) / 2
+  const preferLeft = b.x <= midX
+  const left = team.random() < 0.72 ? preferLeft : !preferLeft
+  const span = Math.max(80, body.floor - area.y - 72)
+  const targetY = clamp(
+    body.floor - span * (0.38 + team.random() * 0.42),
+    area.y + 56,
+    Math.max(area.y + 56, body.floor - 72),
+  )
+  const slip = team.random() < slipProbability
+  body.free()
+  a.life.routine = null
+  body.motion = {
+    type: 'climb',
+    kind: 'screen-wall',
+    side: left ? 'left' : 'right',
+    start: now,
+    from: { ...b },
+    targetY,
+    slip,
+  }
+  return true
+}
 export function transit(body, now, ledge) {
   const m = body.motion,
     b = body.b,
@@ -176,6 +242,48 @@ export function transit(body, now, ledge) {
       return 'land'
     }
     return
+  }
+  if (m.kind === 'screen-wall') {
+    const wall = m.side === 'left' ? body.area.x : body.area.x + body.area.width - b.width
+    const inward = m.side === 'left' ? 1 : -1
+    const ease = (t) => t * t * (3 - 2 * t)
+    const targetY = clamp(m.targetY, body.area.y + 48, Math.max(body.area.y + 48, body.floor - 72))
+    if (elapsed < 1.3) {
+      b.x = mix(m.from.x, wall, ease(elapsed / 1.3))
+      b.y = m.from.y
+      return
+    }
+    b.x = wall
+    if (elapsed < 5.2) {
+      const u = (elapsed - 1.3) / 3.9
+      b.y = mix(m.from.y, targetY, u - (0.65 * Math.sin(u * 12 * Math.PI)) / (12 * Math.PI))
+      m.peek = 0
+      return
+    }
+    if (elapsed < 8.0) {
+      const phase = (elapsed - 5.2) / 2.8
+      b.y = targetY + Math.sin(phase * 2 * Math.PI) * 5
+      m.peek = inward
+      return
+    }
+    if (m.slip) {
+      m.peek = 0
+      b.y = targetY
+      const vx = inward * (120 + Math.min(50, (body.floor - targetY) * 0.08))
+      body.fall(vx, -100)
+      if (body.motion) body.motion.panic = true
+      return 'slip'
+    }
+    if (elapsed < 11.4) {
+      const d = (elapsed - 8.0) / 3.4
+      b.y = mix(targetY, body.floor, d - (0.5 * Math.sin(d * 10 * Math.PI)) / (10 * Math.PI))
+      m.peek = 0
+      return
+    }
+    b.x = clamp(wall + inward * 8, body.area.x, body.area.x + body.area.width - b.width)
+    b.y = body.floor
+    body.motion = null
+    return 'descend'
   }
   if (!ledge || ledge.kind !== m.kind || (m.side === 'seam' && ledge.seam?.other !== m.neighbour)) {
     body.fall()

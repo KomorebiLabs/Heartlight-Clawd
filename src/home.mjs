@@ -11,6 +11,7 @@ import { toys } from './playground.mjs'
 import { gatherings } from './gatherings.mjs'
 import { hats, menu } from './life.mjs'
 import { runner } from './runner.mjs'
+import { arcade } from './arcade.mjs'
 import { gallery } from './gallery.mjs'
 const $ = (id) => document.getElementById(id)
 const all = (selector) => document.querySelectorAll(selector)
@@ -18,7 +19,12 @@ const act = window.desk.act
 const companions = companionPanel($, act)
 const paintGifs = gifPanel($, act)
 const catalogReady = act('catalog')
+const emotesReady = act('clawdEmotes')
 const book = journalPanel($, act, catalogReady)
+const petIconHtml = (who) =>
+  who === 'sneki'
+    ? '<img class="petIcon" src="../assets/sneki-32.svg" alt="" />'
+    : '<img class="petIcon pixel" src="../assets/32x32.png" alt="" />'
 const paths = {
   book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5z',
@@ -163,6 +169,24 @@ all('[data-group]').forEach(
       }
     }),
 )
+$('climbEdge').onclick = async () => {
+  clearTimeout(messageTimer)
+  messageTimer = null
+  const message = await act('climbEdge')
+  if (message) {
+    $('feedback').textContent = message
+    messageTimer = setTimeout(() => {
+      messageTimer = null
+      paintCompany()
+    }, 3500)
+  } else {
+    $('feedback').textContent = '开始爬屏幕啦！看它能不能抓稳～'
+    messageTimer = setTimeout(() => {
+      messageTimer = null
+      paintCompany()
+    }, 3500)
+  }
+}
 const invitationLabels = {
   ask: '发出邀请',
   waiting: '等伙伴忙完',
@@ -198,6 +222,7 @@ function paintCompany() {
   companions.paint(state)
 }
 let state, hold, updateGallery, sceneKey, activity, manualActivity
+const hub = arcade($, () => hold?.(), () => state?.prefs?.high || 0)
 const bayLabels = { fishing: '海湾钓鱼', laptop: '并肩码字', garden: '桌角种花', sleep: '夜风小憩' }
 function paintScene(next = false) {
   const d = new Date(),
@@ -246,7 +271,7 @@ function tab(name) {
   document.querySelector('main').scrollTop = 0
   if (name !== 'company') $('inspect').open = false
   if (name !== 'settings') $('gifPanel').open = false
-  if (name !== 'arcade') hold?.()
+  if (name !== 'arcade') (hub ? hub.hold() : hold?.())
   $('scene').replaceChildren()
   $('postcard').replaceChildren()
   sceneKey = null
@@ -289,7 +314,12 @@ window.desk.onState((next) => {
     const echoEl = $('careEcho')
     if (c.echo) {
       echoEl.hidden = false
-      echoEl.textContent = (c.echo.persona === 'sneki' ? '🐍 ' : '🦀 ') + c.echo.name + ' 接话：' + c.echo.text
+      echoEl.replaceChildren()
+      const icon = document.createElement('img')
+      icon.className = c.echo.persona === 'sneki' ? 'petIcon' : 'petIcon pixel'
+      icon.src = c.echo.persona === 'sneki' ? '../assets/sneki-32.svg' : '../assets/32x32.png'
+      icon.alt = ''
+      echoEl.append(icon, document.createTextNode(c.echo.name + ' 接话：' + c.echo.text))
     } else echoEl.hidden = true
     const ackBtn = $('careAck')
     ackBtn.hidden = false
@@ -363,14 +393,16 @@ window.desk.onState((next) => {
   if (dualBar) {
     if (state.hasSneki) {
       dualBar.hidden = false
-      $('dualStatus').textContent = '🦀 Clawd × 🐍 Sneki 双主角在线 · 专属剧场已解锁'
+      $('dualStatus').innerHTML =
+        petIconHtml('clawd') + 'Clawd × ' + petIconHtml('sneki') + 'Sneki 双主角在线'
       $('summonDual').hidden = true
       const swap = $('swapLead')
       swap.hidden = state.names.length < 2
-      swap.textContent = p.persona === 'sneki' ? '🦀 切到 Clawd' : '🐍 切到 Sneki'
+      swap.innerHTML =
+        p.persona === 'sneki' ? petIconHtml('clawd') + '切到 Clawd' : petIconHtml('sneki') + '切到 Sneki'
     } else if (hasSnekiPack) {
       dualBar.hidden = false
-      $('dualStatus').textContent = '本地已备好雷蛇 Sneki（25 状态）'
+      $('dualStatus').textContent = '本地已备好雷蛇 Sneki（46 款动图）'
       $('summonDual').hidden = false
       $('swapLead').hidden = true
     } else dualBar.hidden = true
@@ -379,7 +411,7 @@ window.desk.onState((next) => {
   $('duration').hidden = !!p.focusEnd
   $('focus').textContent = p.focusEnd ? '结束' : '开始'
   $('count').textContent = '已完成 ' + p.focuses + ' 次'
-  $('record').textContent = '最高分 ' + p.high
+  hub?.syncRecord()
   const cs = state.claudeStatus
   $('linked').textContent = cs?.global
     ? '已接入全局（App & CLI · ' + cs.events + '/' + cs.total + '）'
@@ -638,5 +670,6 @@ tab('home')
 setInterval(tick, 1000)
 act('ready')
 catalog = await catalogReady
-updateGallery = gallery($, catalog)
+const emotes = (await emotesReady) || []
+updateGallery = gallery($, catalog, emotes)
 if (state) updateGallery(state.prefs, true)

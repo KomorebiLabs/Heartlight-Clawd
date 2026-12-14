@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Matte charcoal coiled body & raised tail -->
+  <path d="M5 23c-1.5-2.2-.5-5 1.5-5.6-.8 2 0 3.3 1.4 3.5" fill="#2c2f33" stroke="#151719" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="16.5" cy="24.5" rx="9" ry="5.5" fill="#2f3236" stroke="#151719" stroke-width="1.8"/>
+  <!-- Striped Razer-green belly -->
+  <path d="M13 21h6.5v2H13zm.5 3.3h5.5v2H13.5zm1.2 3.1h3.2v1.5h-3.2z" fill="#32d923"/>
+  <!-- Round charcoal head -->
+  <ellipse cx="16" cy="12.5" rx="10.2" ry="8.8" fill="#323539" stroke="#151719" stroke-width="1.9"/>
+  <path d="M11 6.8c3-1.4 7-1.4 10 0" fill="none" stroke="#4a4f56" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- Big shiny Razer-green eyes -->
+  <ellipse cx="11.2" cy="13.5" rx="3.4" ry="3.7" fill="#32d923" stroke="#151719" stroke-width="1.2"/>
+  <ellipse cx="11.5" cy="13.2" rx="2.1" ry="2.5" fill="#101214"/>
+  <circle cx="10.5" cy="12" r="1.2" fill="#ffffff"/>
+  <ellipse cx="21" cy="13.5" rx="3.4" ry="3.7" fill="#32d923" stroke="#151719" stroke-width="1.2"/>
+  <ellipse cx="20.7" cy="13.2" rx="2.1" ry="2.5" fill="#101214"/>
+  <circle cx="19.7" cy="12" r="1.2" fill="#ffffff"/>
+  <!-- Cute green forked tongue -->
+  <path d="M17.5 19.6l2 2.4m0 0l1.6-.6m-1.6.6l-.5 1.6" fill="none" stroke="#32d923" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

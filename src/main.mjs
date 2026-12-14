@@ -29,11 +29,13 @@ import {
 } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Company, counts } from './company.mjs'
 import { PetWindows, describe } from './pet-windows.mjs'
 import { GifLibrary, scanPartnerPacks } from './gif-library.mjs'
 import { gifSlots, gaits } from './gif-slots.mjs'
+import { CLAWD_EMOTES, SNEKI_FILE_TITLES } from './emotes.mjs'
 import { ToyWindow } from './toy-window.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
@@ -649,6 +651,20 @@ async function action(name, value, source = active()) {
   switch (name) {
     case 'catalog':
       return catalog
+    case 'clawdEmotes':
+      return CLAWD_EMOTES
+    case 'playEmote': {
+      if (pets.hidden) visible(true)
+      const emote = CLAWD_EMOTES.find((e) => e.id === value || e.file === value?.file)
+      if (!emote) return
+      const target = company.actors.find((m) => m.life.prefs.persona !== 'sneki') || source
+      if (!target) return
+      target.life.prefs.nap = false
+      target.life.show('emo_nihao', '看我表演吧！', Date.now(), 9000)
+      target.life.reaction.directAsset = emote.file
+      target.life.reaction.directTitle = emote.title
+      break
+    }
     case 'snekiGallery': {
       const slotGroup = {
         idle: '日常打招呼',
@@ -680,55 +696,75 @@ async function action(name, value, source = active()) {
       const sneki =
         company.actors.find((m) => m.life.prefs.persona === 'sneki' && m.life.prefs.gifSet) ||
         (active().life.prefs.gifSet ? active() : null)
+      const pack = partnerPacks().find((pk) => pk.id === 'sneki-snek')
+      const hashToMeta = new Map()
+      if (pack) {
+        for (const [slot] of Object.entries(gifSlots)) {
+          const files = Array.isArray(pack.slots[slot]) ? pack.slots[slot] : []
+          for (const fname of files) {
+            const full = path.join(pack.dir, fname)
+            if (!fs.existsSync(full)) continue
+            try {
+              const hash = createHash('sha256').update(fs.readFileSync(full)).digest('hex')
+              if (!hashToMeta.has(hash)) {
+                hashToMeta.set(hash, {
+                  fname,
+                  slot,
+                  title: SNEKI_FILE_TITLES[fname] || gifSlots[slot],
+                  url: 'file:///' + full.replace(/\\/g, '/'),
+                })
+              }
+            } catch {
+              // Ignore unreadable pack file.
+            }
+          }
+        }
+      }
       const items = []
-      const seenKey = new Set()
+      const seenHash = new Set()
       if (sneki?.life.prefs.gifSet) {
         for (const [slot, slotLabel] of Object.entries(gifSlots)) {
           const keys = gifs.available(sneki.life.prefs.gifSet[slot])
           keys.forEach((key, idx) => {
-            if (seenKey.has(key)) return
-            seenKey.add(key)
+            if (seenHash.has(key)) return
+            seenHash.add(key)
             const info = gifs.info(key)
             if (!info?.url) return
+            const meta = hashToMeta.get(key)
             items.push({
               id: key,
               key,
+              packFile: meta?.fname,
               slot,
               group: slotGroup[slot] || '日常打招呼',
-              title: slotLabel + (keys.length > 1 ? ' #' + (idx + 1) : ''),
+              title: meta?.title || slotLabel + (keys.length > 1 ? ' ' + (idx + 1) : ''),
               url: info.url,
               live: true,
             })
           })
         }
-        return { live: true, name: sneki.life.prefs.name, items }
       }
-      const pack = partnerPacks().find((pk) => pk.id === 'sneki-snek')
-      if (!pack) return { live: false, name: 'Sneki', items: [] }
-      const seenFile = new Set()
-      for (const [slot, slotLabel] of Object.entries(gifSlots)) {
-        const files = Array.isArray(pack.slots[slot]) ? pack.slots[slot] : []
-        files.forEach((fname, idx) => {
-          if (seenFile.has(fname)) return
-          seenFile.add(fname)
-          const full = path.join(pack.dir, fname)
-          if (!fs.existsSync(full)) return
+      if (pack) {
+        for (const [hash, meta] of hashToMeta) {
+          if (seenHash.has(hash)) continue
+          seenHash.add(hash)
           items.push({
-            id: fname,
-            packFile: fname,
-            slot,
-            group: slotGroup[slot] || '日常打招呼',
-            title: slotLabel + (files.length > 1 ? ' #' + (idx + 1) : ''),
-            url: 'file:///' + full.replace(/\\/g, '/'),
-            live: false,
+            id: meta.fname,
+            key: gifs.info(hash) ? hash : undefined,
+            packFile: meta.fname,
+            slot: meta.slot,
+            group: slotGroup[meta.slot] || '日常打招呼',
+            title: meta.title,
+            url: meta.url,
+            live: !!sneki,
           })
-        })
+        }
       }
-      return { live: false, name: pack.name || 'Sneki', items }
+      return { live: !!sneki, name: sneki?.life.prefs.name || pack?.name || 'Sneki', items }
     }
     case 'playGif': {
       if (pets.hidden) visible(true)
-      const { key, slot, title } = value || {}
+      const { key, packFile, slot } = value || {}
       let target = company.actors.find((m) => m.life.prefs.persona === 'sneki' && m.life.prefs.gifSet)
       if (!target && source?.life.prefs.gifSet) target = source
       if (!target) {
@@ -739,8 +775,20 @@ async function action(name, value, source = active()) {
       }
       if (!target) return
       target.life.prefs.nap = false
-      const chosenKey = key && gifs.info(key) ? key : gifs.available(target.life.prefs.gifSet?.[slot || 'idle'])[0]
-      target.life.show('emo_nihao', '嘶～看我表演「' + (title || gifSlots[slot] || '动作') + '」！', Date.now(), 10000)
+      let chosenKey = key && gifs.info(key) ? key : null
+      if (!chosenKey && packFile && !packFile.includes('/') && !packFile.includes('\\') && !packFile.includes('..')) {
+        const pack = partnerPacks().find((pk) => pk.id === 'sneki-snek')
+        const full = pack && path.join(pack.dir, packFile)
+        if (full && fs.existsSync(full)) {
+          try {
+            chosenKey = await gifs.store(slot && Object.hasOwn(gifSlots, slot) ? slot : 'idle', fs.readFileSync(full))
+          } catch {
+            // Fall back to existing slot GIF below.
+          }
+        }
+      }
+      if (!chosenKey) chosenKey = gifs.available(target.life.prefs.gifSet?.[slot || 'idle'])[0]
+      target.life.show('emo_nihao', '嘶～看我表演吧！', Date.now(), 10000)
       if (chosenKey) {
         target.life.reaction.directGif = chosenKey
         target.life.reaction.directSlot = slot || 'react'
@@ -870,6 +918,14 @@ async function action(name, value, source = active()) {
     case 'activity':
       if (pets.hidden) visible(true)
       result = company.activity(source, value, Date.now())
+      break
+    case 'climbEdge':
+      if (pets.hidden) visible(true)
+      result = company.climbEdge(source, Date.now())
+      break
+    case 'win':
+      if (pets.hidden) visible(true)
+      company.interact(source, 'win', null, Date.now())
       break
     case 'visit':
       if (!Number.isInteger(value)) return

@@ -55,7 +55,7 @@ export function runner($, best) {
   $('jump').onclick = canvas.onclick = jump
   $('pause').onclick = toggle
   window.addEventListener('keydown', (e) => {
-    if ($('arcade').hidden || e.repeat) return
+    if ($('arcade').hidden || $('gameRunner')?.hidden || e.repeat) return
     if (['Space', 'ArrowUp', 'KeyP'].includes(e.code)) {
       e.preventDefault()
       if (e.code === 'KeyP') toggle()

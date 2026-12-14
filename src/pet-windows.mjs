@@ -20,6 +20,13 @@ export function signalToneFor(kind) {
 }
 
 export function describe(a) {
+  if (a.view.directAsset) {
+    return {
+      ...a.view,
+      asset: a.view.directAsset,
+      label: a.view.directTitle || labels[a.view.id] || '表演中',
+    }
+  }
   const item = a.life.items.get(a.view.id)
   const asset = item
     ? (a.life.prefs.dark && item.dark) || item.file
@@ -276,7 +283,7 @@ export class PetWindows {
     entry.key = key
     const view = describe(a)
     let custom = null
-    if (gifSet && this.gifs) {
+    if (gifSet && this.gifs && !view.directAsset) {
       if (view.directGif && this.gifs.info(view.directGif)) {
         const info = this.gifs.info(view.directGif)
         custom = { key: view.directGif, slot: view.directSlot || 'react', ...info }

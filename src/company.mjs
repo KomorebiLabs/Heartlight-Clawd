@@ -1,6 +1,6 @@
 import { field, platforms, avoid } from './room.mjs'
 import { visit, outing, checkVisits, sit, settle } from './visits.mjs'
-import { exposed, explore, transit, collide } from './explore.mjs'
+import { exposed, explore, screenClimb, transit, collide } from './explore.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
@@ -410,6 +410,19 @@ export class Company {
     }
     this.presence.playUntil = now + 30000
   }
+  climbEdge(a, now) {
+    const p = this.prefs
+    if (this.presence.calm || p.paused || p.focusEnd) return '先结束专注或切换到自由生活。'
+    if (!p.gravity || !p.roam || p.mini) return '请先开启重力、散步并退出迷你模式。'
+    if (a.duet) this.social.stop(now)
+    this.pending = null
+    a.life.prefs.nap = false
+    a.life.reaction = null
+    if (a.body.motion?.type === 'walk') a.body.motion = null
+    const ok = screenClimb(this, now, { force: true, actor: a })
+    if (!ok) return '等它落稳再爬屏幕吧。'
+    this.presence.playUntil = Math.max(this.presence.playUntil || 0, now + 18000)
+  }
   interact(a, name, value, now) {
     if (name === 'invite' && Number.isInteger(value)) {
       if (this.presence.calm || this.prefs.paused) return '请先切换到自由生活。'
@@ -773,8 +786,10 @@ export class Company {
       this.social.respond(this.actors, p, now)
       if (p.decor && p.roam && !p.mini && p.gravity && !this.social.pair)
         for (const a of this.actors) visit(a, this, now)
-      if (this.presence.state === 'play' || p.explore) explore(this, now)
-      else this.offer(now)
+      if (this.presence.state === 'play' || p.explore) {
+        explore(this, now)
+        if (!p.focusEnd) screenClimb(this, now)
+      } else this.offer(now)
     }
     const date = new Date(now)
     for (const a of this.actors) {
@@ -806,6 +821,20 @@ export class Company {
         this.ambient.queue('fall', a, now)
       if (event === 'land' || event === 'perch') this.spread(a)
       if (event === 'stop' && life.routine?.id === 'roam') life.routine = null
+      if (event === 'slip') {
+        this.ambient.queue('fall', a, now)
+        if (!life.prefs.nap && !life.sessions.size && !p.focusEnd) {
+          const slipText = life.prefs.persona === 'sneki' ? '嘶！没抓稳，掉下来啦！' : '哇！手滑了！'
+          life.show('emo_shock_jump', slipText, now, 2600)
+        }
+      }
+      if (event === 'descend') {
+        this.spread(a)
+        if (!life.prefs.nap && !life.sessions.size && !p.focusEnd && !(life.reaction?.until > now)) {
+          const safeText = life.prefs.persona === 'sneki' ? '嘶～稳稳爬下来啦！' : '稳稳爬下来啦～'
+          life.show('emo_relieved', safeText, now, 2400)
+        }
+      }
       if (event === 'perch' || event === 'land') {
         if (a.toss) finishToss(a, now, false)
         else if (!life.prefs.nap && !life.sessions.size && !p.focusEnd && !(life.reaction?.until > now)) {

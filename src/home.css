@@ -1032,6 +1032,191 @@ body[data-theme='dark'] #hats button.active {
 }
 
 /* Subtle emerald accent when Sneki is the focused lead in the home panel */
+.petIcon {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  vertical-align: -3px;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+.petIcon.pixel {
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+.dualStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+#gameSwitch {
+  margin-top: 10px;
+  padding: 3px;
+  background: #f1ebde;
+  border-radius: 12px;
+  gap: 4px;
+}
+#gameSwitch button {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+#gameSwitch button[aria-pressed='true'] {
+  background: #fffefa;
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+#gameSwitch button[data-game='snake'][aria-pressed='true'] {
+  color: #277e1f;
+}
+.snakeWrap {
+  background: #eef6ea;
+  border: 1px solid #d5e6cf;
+  border-radius: 16px;
+  padding: 12px 12px 10px;
+  margin-top: 12px;
+}
+.snakeWrap .row {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.snakeWrap strong {
+  font: 700 20px monospace;
+  letter-spacing: 1.5px;
+  color: #246c1d;
+}
+#snakeCanvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 10px;
+  image-rendering: auto;
+  display: block;
+}
+.dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+.dpad button {
+  width: 44px;
+  height: 30px;
+  padding: 0;
+  font-size: 12px;
+  border-radius: 9px;
+}
+.dpadMid {
+  gap: 6px;
+}
+.bugHud {
+  margin-top: 12px;
+  padding: 8px 12px;
+  background: #fff8ef;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.bugHud b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bugHud strong {
+  font: 700 18px monospace;
+  color: var(--accent);
+}
+#bugBoard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.bugHole {
+  height: 66px;
+  border-radius: 14px;
+  background: #f3ecdf;
+  border: 1px solid #e2d7c5;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.bugHole:active {
+  transform: scale(0.95);
+}
+.bugHole.up {
+  background: #fffaf2;
+  border-color: #d99572;
+}
+.bugHole.up.gold {
+  background: #fff6dc;
+  border-color: #e5b33d;
+}
+.bugHole.up.sneki {
+  background: #eef8ec;
+  border-color: #63c952;
+}
+.holeMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.bugGlyph {
+  font-size: 28px;
+  line-height: 1;
+}
+.bugGlyph.gold {
+  filter: drop-shadow(0 0 5px rgba(245, 184, 46, 0.7));
+}
+.holePet {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  pointer-events: none;
+}
+#arcade #postcard {
+  margin-top: 18px;
+}
+body[data-theme='dark'] #gameSwitch {
+  background: #28231f;
+}
+body[data-theme='dark'] #gameSwitch button[aria-pressed='true'] {
+  background: #362e29;
+  color: #f39a7d;
+  box-shadow: none;
+}
+body[data-theme='dark'] #gameSwitch button[data-game='snake'][aria-pressed='true'] {
+  color: #6df058;
+}
+body[data-theme='dark'] .snakeWrap {
+  background: #1d241c;
+  border-color: #31442e;
+}
+body[data-theme='dark'] .snakeWrap strong {
+  color: #6df058;
+}
+body[data-theme='dark'] .bugHud {
+  background: #26221f;
+}
+body[data-theme='dark'] .bugHole {
+  background: #28231f;
+  border-color: #3d362f;
+}
+body[data-theme='dark'] .bugHole.up {
+  background: #342922;
+  border-color: #df7455;
+}
+body[data-theme='dark'] .bugHole.up.sneki {
+  background: #203120;
+  border-color: #44d62c;
+}
 body[data-lead='sneki'] .pill {
   color: #246c1d;
   background: #e1f4df;

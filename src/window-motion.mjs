@@ -85,6 +85,12 @@ export function windowPose(a, now) {
   const m = body.motion
   if (m?.type === 'climb') {
     const t = now - m.start
+    if (m.kind === 'screen-wall') {
+      if (t < 1300) return { id: 'roam', text: '' }
+      if (t < 5200) return { id: 'sport_rope_climb', text: '', edgeAction: 'climb' }
+      if (t < 8000) return { id: 'drag', text: '', edgeAction: 'hang', sidePeek: m.peek || 0 }
+      return { id: 'sport_rope_climb', text: '', edgeAction: 'climb' }
+    }
     if (t < 1400) return { id: 'roam', text: '' }
     if (t < 5500) return { id: 'sport_rope_climb', text: '', edgeAction: 'climb' }
     return { id: 'drag', text: '', edgeAction: 'hang', sidePeek: m.peek || 0 }

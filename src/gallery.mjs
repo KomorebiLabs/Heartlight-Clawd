@@ -1,4 +1,4 @@
-export function gallery($, catalog) {
+export function gallery($, catalog, emotes = []) {
   const act = window.desk.act
   let page = 0,
     onlyStars = false,
@@ -7,6 +7,7 @@ export function gallery($, catalog) {
     snekiData = null
   const size = 12
   const switchBtns = document.querySelectorAll('[data-gwho]')
+  const clawdAll = [...catalog, ...emotes.map((e) => ({ ...e, emote: true }))]
 
   function fillGroups(list) {
     const prev = $('group').value
@@ -15,18 +16,18 @@ export function gallery($, catalog) {
     if (groups.includes(prev)) $('group').value = prev
   }
 
-  fillGroups(catalog)
+  fillGroups(clawdAll)
 
   function show() {
     switchBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.gwho === who))
     const isSneki = who === 'sneki'
     $('stars').hidden = isSneki
-    const source = isSneki ? snekiData?.items || [] : catalog
+    const source = isSneki ? snekiData?.items || [] : clawdAll
     const filter = $('group').value || '全部'
     const query = $('search').value.trim().toLowerCase()
     const results = source.filter(
       (item) =>
-        (isSneki || !onlyStars || prefs.favorites.includes(item.id)) &&
+        (isSneki || !onlyStars || (!item.emote && prefs.favorites.includes(item.id))) &&
         (filter === '全部' || item.group === filter) &&
         (item.title + ' ' + (item.slot || '') + ' ' + item.id).toLowerCase().includes(query),
     )
@@ -41,12 +42,12 @@ export function gallery($, catalog) {
     const footer = $('progress').parentElement
     if (isSneki) {
       $('progress').textContent =
-        '🐍 ' + (snekiData?.name || 'Sneki') + ' 专属图鉴 · 共 ' + source.length + ' 张独立动图'
+        (snekiData?.name || 'Sneki') + ' 专属图鉴 · 共 ' + source.length + ' 张独立动图'
       footer.lastChild.textContent = snekiData?.live
         ? ' · 点卡片现场表演'
         : ' · 点卡片将自动召唤并表演'
     } else {
-      footer.lastChild.textContent = ' · 点心形优先安排'
+      footer.lastChild.textContent = ' · 含 ' + emotes.length + ' 款扩展表情 · 点心形收藏'
     }
     $('tiles').replaceChildren()
     if (!results.length) {
@@ -63,14 +64,19 @@ export function gallery($, catalog) {
     for (const item of results.slice(page * size, page * size + size)) {
       const cell = document.createElement('div')
       cell.className = 'cell'
-      cell.innerHTML = isSneki
-        ? '<button class="tile"><img class="custom"><span></span></button>'
-        : '<button class="tile"><img><span></span></button><button class="star"></button>'
+      cell.innerHTML =
+        isSneki || item.emote
+          ? '<button class="tile"><img class="custom"><span></span></button>'
+          : '<button class="tile"><img><span></span></button><button class="star"></button>'
       const tile = cell.firstElementChild
       tile.title = tile.lastChild.textContent = item.title
       if (isSneki) {
         tile.firstChild.src = item.url
-        tile.onclick = () => act('playGif', { key: item.key, slot: item.slot, title: item.title })
+        tile.onclick = () =>
+          act('playGif', { key: item.key, packFile: item.packFile, slot: item.slot, title: item.title })
+      } else if (item.emote) {
+        tile.firstChild.src = '../' + item.file
+        tile.onclick = () => act('playEmote', item.id)
       } else {
         tile.firstChild.src = '../' + ((prefs.dark && item.dark) || item.file)
         tile.onclick = () => act('play', item.id)
@@ -91,7 +97,7 @@ export function gallery($, catalog) {
       snekiData = await act('snekiGallery')
       fillGroups(snekiData?.items || [])
     } else {
-      fillGroups(catalog)
+      fillGroups(clawdAll)
     }
     show()
   }

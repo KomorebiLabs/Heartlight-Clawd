@@ -26,10 +26,12 @@
         </div>
         <div class="row meta"><span id="days"></span><span id="activity"></span></div>
         <div class="row" id="dualBar" hidden style="margin: 6px 0 2px; font-size: 12px">
-          <span id="dualStatus" class="muted"></span>
+          <span id="dualStatus" class="muted dualStatus"></span>
           <div class="fill"></div>
-          <button id="swapLead" hidden style="padding: 3px 9px; font-size: 12px">🔄 切换主角</button>
-          <button id="summonDual" hidden style="padding: 3px 9px; font-size: 12px">🐍 召唤 Sneki 搭档</button>
+          <button id="swapLead" hidden style="padding: 3px 9px; font-size: 12px"></button>
+          <button id="summonDual" hidden style="padding: 3px 9px; font-size: 12px">
+            <img class="petIcon" src="../assets/sneki-32.svg" alt="" />召唤 Sneki 搭档
+          </button>
         </div>
         <button id="scene" title="轻点切换海湾活动"></button>
         <div class="row sectiontitle">
@@ -128,6 +130,7 @@
         <p id="why"></p>
         <div class="row">
           <h2>桌面游乐场</h2>
+          <button id="climbEdge" title="让当前桌宠爬屏幕边缘，随机抓稳爬回或手滑掉落">爬屏幕边</button>
           <button id="stopActivity" data-group="stop">结束活动</button>
         </div>
         <div id="toys"></div>
@@ -191,8 +194,12 @@
           <span id="total" class="pill"></span>
         </div>
         <div class="row" id="gallerySwitch">
-          <button type="button" data-gwho="clawd" aria-pressed="true">🦀 Clawd</button>
-          <button type="button" data-gwho="sneki" aria-pressed="false">🐍 Sneki</button>
+          <button type="button" data-gwho="clawd" aria-pressed="true">
+            <img class="petIcon pixel" src="../assets/32x32.png" alt="" />Clawd
+          </button>
+          <button type="button" data-gwho="sneki" aria-pressed="false">
+            <img class="petIcon" src="../assets/sneki-32.svg" alt="" />Sneki
+          </button>
         </div>
         <div class="row filters">
           <select id="group" aria-label="分类"></select
@@ -211,18 +218,59 @@
       </section>
       <section id="arcade" hidden>
         <div class="row greeting">
-          <h1>海湾跑酷</h1>
+          <h1 id="arcadeTitle">海湾跑酷</h1>
           <span class="pill" id="record"></span>
         </div>
-        <p>跳过仙人掌和小虫子，每 100 分加速一次。</p>
-        <div class="track">
-          <div class="row"><b id="gameStatus">准备好了吗？</b><strong id="score">00000</strong></div>
-          <canvas width="100" height="16" id="runner"></canvas>
+        <div class="row" id="gameSwitch">
+          <button type="button" data-game="runner" aria-pressed="true">
+            <img class="petIcon pixel" src="../assets/32x32.png" alt="" />海湾跑酷
+          </button>
+          <button type="button" data-game="snake" aria-pressed="false">
+            <img class="petIcon" src="../assets/sneki-32.svg" alt="" />贪吃蛇
+          </button>
+          <button type="button" data-game="bug" aria-pressed="false">🐛 拍 Bug</button>
         </div>
-        <div class="row play">
-          <button class="primary fill" id="jump">起跑 / 跳跃</button><button id="pause">暂停</button>
+        <div id="gameRunner">
+          <p>跳过仙人掌和小虫子，每 100 分加速一次。</p>
+          <div class="track">
+            <div class="row"><b id="gameStatus">准备好了吗？</b><strong id="score">00000</strong></div>
+            <canvas width="100" height="16" id="runner"></canvas>
+          </div>
+          <div class="row play">
+            <button class="primary fill" id="jump">起跑 / 跳跃</button><button id="pause">暂停</button>
+          </div>
+          <p class="muted center">空格或点击跑道跳跃 · P 暂停</p>
         </div>
-        <p class="muted center">空格或点击跑道跳跃 · P 暂停</p>
+        <div id="gameSnake" hidden>
+          <p>帮 Sneki 吃掉嫩叶、甜甜圈与金色星星，越长越快！</p>
+          <div class="snakeWrap">
+            <div class="row"><b id="snakeStatus">方向键 / WASD 控制 Sneki</b><strong id="snakeScore">0000</strong></div>
+            <canvas width="324" height="216" id="snakeCanvas"></canvas>
+          </div>
+          <div class="row play">
+            <button class="primary fill" id="snakeStart">开始游戏</button><button id="snakePause">暂停</button>
+          </div>
+          <div class="dpad" aria-label="方向控制">
+            <button type="button" data-sdir="0,-1" title="上">▲</button>
+            <div class="row dpadMid">
+              <button type="button" data-sdir="-1,0" title="左">◀</button>
+              <button type="button" data-sdir="0,1" title="下">▼</button>
+              <button type="button" data-sdir="1,0" title="右">▶</button>
+            </div>
+          </div>
+        </div>
+        <div id="gameBug" hidden>
+          <p>30 秒限时消灭冒出来的 Bug，连续命中双倍加分，别误点小宠！</p>
+          <div class="bugHud row">
+            <b id="bugStatus">准备拍 Bug！</b>
+            <span class="pill" id="bugTimer">30s</span>
+            <strong id="bugScore">0000</strong>
+          </div>
+          <div id="bugBoard"></div>
+          <div class="row play">
+            <button class="primary fill" id="bugStart">开始拍 Bug</button>
+          </div>
+        </div>
         <div id="postcard"></div>
       </section>
       <section id="settings" hidden>
@@ -447,8 +495,9 @@
           ><button id="demo">模拟动作</button><button id="end">停止模拟</button>
         </div>
         <p class="note">
-          本地陪伴使用预设回复，不上传对话。<br />Clawd 400 by 风花叶 — CC BY 4.0<br />Clawd Stickers ·
-          alwinecor / Clawd Buddy · zhanbodev<br />Clawd on Desk · rullerzhou-afk / 角色归 Anthropic 所有
+          本地陪伴使用预设回复，不上传对话。<br />Clawd 400 by 风花叶 — CC BY 4.0<br />Clawd Emotes ·
+          xixicc186/clawd-emotes-skill<br />Clawd Stickers · alwinecor / Clawd Buddy · zhanbodev<br />Clawd
+          on Desk · rullerzhou-afk / 角色归 Anthropic 所有
         </p>
       </section>
     </main>
