@@ -39,16 +39,19 @@ export function inputLedgeFor(rect, area, b) {
   if (!rect || !area || !b) return null
   const left = Math.max(area.x, rect.x)
   const right = Math.min(area.x + area.width, rect.x + rect.width)
-  const foot = b.height - Math.round((b.height - 64) / 12)
+  const spriteSize = b.height - 64
+  // Clawd's visible feet sit at ~90.5% of spriteSize; align directly on the visible outer top border.
+  const foot = 64 + Math.round(spriteSize * 0.905)
+  const surfaceY = rect.framed ? rect.y : rect.y - 10
   const floor = area.y + area.height - b.height
-  const min = Math.max(area.x, Math.ceil(left - b.width / 2 + (b.height - 64) * 0.22))
+  const min = Math.max(area.x, Math.ceil(left - b.width / 2 + spriteSize * 0.22))
   const max = Math.min(
     area.x + area.width - b.width,
-    Math.floor(right - b.width / 2 - (b.height - 64) * 0.22),
+    Math.floor(right - b.width / 2 - spriteSize * 0.22),
   )
-  if (max < min || rect.y - area.y < 86 || rect.y >= area.y + area.height - 16) return null
-  const y = clamp(rect.y - foot, area.y, floor)
-  const clearance = Math.min(foot, rect.y - y)
+  if (max < min || surfaceY - area.y < 86 || surfaceY >= area.y + area.height - 16) return null
+  const y = clamp(surfaceY - foot, area.y, floor)
+  const clearance = Math.min(foot, surfaceY - y)
   return {
     id: 'input:' + (rect.winId || rect.app || 'focus'),
     kind: 'input',
@@ -57,7 +60,7 @@ export function inputLedgeFor(rect, area, b) {
     max,
     y,
     clearance,
-    rect: { id: 'input:' + (rect.winId || rect.app || 'focus'), x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+    rect: { id: 'input:' + (rect.winId || rect.app || 'focus'), x: rect.x, y: surfaceY, width: rect.width, height: rect.height },
   }
 }
 
@@ -120,6 +123,7 @@ export class InputProbe {
         ...dip,
         app: msg.app || '',
         winId: msg.winId || '',
+        framed: !!msg.framed,
         at: Date.now(),
       }
     } catch {

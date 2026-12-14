@@ -36,12 +36,22 @@ export function describe(a) {
 
 // The native grab frame stays square. Only the painted image, petting and
 // feeding use the fitted rectangle. A ledge is 1/12 above the Clawd frame base.
-export function gifBox(size, aspect, perched, percent = 100) {
+// When measured ink bounds are available, align the visible bottom of custom GIFs
+// to the same foot baseline as Clawd so dual mascots stand level side by side.
+export function gifBox(size, aspect, perched, percent = 100, ink = null) {
   const foot = perched ? Math.round((size * 11) / 12) : size
   const scale = percent >= 50 && percent <= 100 ? percent / 100 : 1
   const width = Math.max(1, Math.round(Math.min(size, foot * aspect) * scale))
   const height = Math.max(1, Math.round(Math.min(foot, size / aspect) * scale))
-  return { width, height, top: foot - height }
+  let top = foot - height
+  if (Array.isArray(ink) && ink.length === 4 && Number.isFinite(ink[3])) {
+    // inkBounds() pads bottom by ceil(32 * 0.08) / 32 (~0.09375); recover visible bottom.
+    const visualBottom = Math.max(0.5, Math.min(1, ink[3] - 0.09))
+    const targetFoot = perched ? Math.round(size * 0.905) : Math.round(size * 0.94)
+    const aligned = Math.round(targetFoot - visualBottom * height)
+    top = Math.max(0, Math.min(size - Math.round(visualBottom * height), aligned))
+  }
+  return { width, height, top }
 }
 
 // One transparent surface per pet, one cursor sample for the whole group.
@@ -301,7 +311,7 @@ export class PetWindows {
     entry.gifKey = custom?.key
     const old = entry.art
     entry.gifSlot = custom?.slot
-    const art = (entry.art = custom && gifBox(layout.size, custom.aspect, perched, gifScale))
+    const art = (entry.art = custom && gifBox(layout.size, custom.aspect, perched, gifScale, custom.ink))
     entry.hitBox = custom && fitInk(art, custom.ink)
     if (custom) {
       view.asset = custom.url

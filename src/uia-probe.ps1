@@ -65,6 +65,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     $found = $null
+    $foundEl = $null
     $el = $null
     try { $el = [System.Windows.Automation.AutomationElement]::FocusedElement } catch {}
     if ($null -ne $el) {
@@ -74,6 +75,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
           $r = $el.Current.BoundingRectangle
           if (Valid-Box $r $winW $winH) {
             $found = $r
+            $foundEl = $el
           }
         }
       } catch {}
@@ -94,6 +96,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if ($r.Y -gt $bestY) {
                   $bestY = $r.Y
                   $found = $r
+                  $foundEl = $c
                 }
               }
             } catch {}
@@ -103,12 +106,34 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     if ($null -ne $found) {
+      # Walk up 1-2 tight wrapper containers (e.g. rounded composer card around textarea)
+      # so pets stand right on the visible outer top border rather than sunken inside padding.
+      $framed = $false
+      if ($null -ne $foundEl) {
+        try {
+          $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+          $cur = $foundEl
+          for ($lvl = 0; $lvl -lt 2; $lvl++) {
+            $par = $walker.GetParent($cur)
+            if ($null -eq $par) { break }
+            $pr = $par.Current.BoundingRectangle
+            if ((Valid-Box $pr $winW $winH) -and
+                $pr.Y -le $found.Y -and ($found.Y - $pr.Y) -ge 4 -and ($found.Y - $pr.Y) -le 28 -and
+                ($pr.Height - $found.Height) -le 64 -and ($pr.Width - $found.Width) -le 140) {
+              $found = $pr
+              $framed = $true
+            }
+            $cur = $par
+          }
+        } catch {}
+      }
       $x = [int][Math]::Round($found.X)
       $y = [int][Math]::Round($found.Y)
       $w = [int][Math]::Round($found.Width)
       $h = [int][Math]::Round($found.Height)
       $safeApp = ($app -replace '[^a-z0-9._-]', '')
-      Write-Output "{`"ok`":true,`"app`":`"$safeApp`",`"x`":$x,`"y`":$y,`"w`":$w,`"h`":$h,`"winId`":`"$($fg.ToInt64())`"}"
+      $framedJs = if ($framed) { 'true' } else { 'false' }
+      Write-Output "{`"ok`":true,`"app`":`"$safeApp`",`"x`":$x,`"y`":$y,`"w`":$w,`"h`":$h,`"framed`":$framedJs,`"winId`":`"$($fg.ToInt64())`"}"
     } else {
       Write-Output '{"ok":false}'
     }

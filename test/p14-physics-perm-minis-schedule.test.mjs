@@ -12,6 +12,7 @@ import { buildHookSpec, installGlobalHooks } from '../src/claude-installer.mjs'
 import { CareEngine } from '../src/care.mjs'
 import { MiniSubagentWindows } from '../src/mini-windows.mjs'
 import { inputLedgeFor, matchesInputMode } from '../src/input-probe.mjs'
+import { gifBox } from '../src/pet-windows.mjs'
 import { windowTrackInterval } from '../src/preferences.mjs'
 import { pointer } from '../src/pointer.mjs'
 import bridge from '../src/bridge.cjs'
@@ -374,4 +375,18 @@ test('60 Hz window tracking locks perched window/input pets 1:1 without false fl
   }
   assert.equal(a.body.support?.kind, 'input', 'pet remains locked to input box during 60 Hz drag')
   assert.equal(a.body.b.x - startX, 80, 'pet tracks host window 1:1 with zero lag')
+})
+
+test('gifBox aligns custom GIF visible bottom to Clawd foot baseline within 1px', () => {
+  const size = 112
+  const clawdFoot = Math.round(size * 0.905)
+  // Simulate 02-idle.gif whose visible bottom is at 0.85 (ink[3] ~= 0.94 after 0.09 pad)
+  const art = gifBox(size, 1, true, 92, [0.12, 0.08, 0.88, 0.94])
+  const visibleBottom = art.top + art.height * 0.85
+  assert.ok(Math.abs(visibleBottom - clawdFoot) <= 1.5, 'Sneki visible foot should align level with Clawd')
+  // Unframed inner textarea gets outer-border lift; framed outer card stays exact
+  const b = { x: 200, y: 580, width: 140, height: 176 }
+  const inner = inputLedgeFor({ x: 300, y: 620, width: 640, height: 48, app: 'claude', winId: 'w1' }, area, b)
+  const framed = inputLedgeFor({ x: 300, y: 610, width: 640, height: 68, app: 'claude', winId: 'w1', framed: true }, area, b)
+  assert.equal(inner.y, framed.y, 'inner textarea lift matches outer composer frame top border')
 })
