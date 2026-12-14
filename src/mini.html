@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'"
+    />
+    <title>Mini Clawd</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        pointer-events: none;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+      #wrap {
+        width: 100vw;
+        height: 100vh;
+        display: grid;
+        place-items: center;
+        position: relative;
+        transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+      }
+      #wrap.leaving {
+        opacity: 0;
+        transform: scale(0.45);
+      }
+      img {
+        width: 54px;
+        height: 54px;
+        object-fit: contain;
+        image-rendering: pixelated;
+        transform-origin: center;
+      }
+      #bar {
+        position: absolute;
+        bottom: 3px;
+        left: 28%;
+        width: 44%;
+        height: 2px;
+        border-radius: 99px;
+        background: #44d62c;
+        box-shadow: 0 0 6px #44d62cbb;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <img id="art" src="../assets/motion/desk_typing.gif" alt="" />
+      <div id="bar"></div>
+    </div>
+    <script>
+      const wrap = document.getElementById('wrap')
+      const art = document.getElementById('art')
+      const bar = document.getElementById('bar')
+      window.desk.onState((s) => {
+        if (!s) return
+        const src = s.working ? '../assets/motion/desk_typing.gif' : '../assets/drag.svg'
+        if (art.getAttribute('src') !== src) art.src = src
+        art.style.transform = s.angle ? 'rotate(' + s.angle + 'deg)' : ''
+        bar.hidden = !s.working
+        wrap.classList.toggle('leaving', !!s.leaving)
+      })
+    </script>
+  </body>
+</html>

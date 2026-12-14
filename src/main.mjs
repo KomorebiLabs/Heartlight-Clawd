@@ -37,6 +37,8 @@ import { GifLibrary, scanPartnerPacks } from './gif-library.mjs'
 import { gifSlots, gaits } from './gif-slots.mjs'
 import { CLAWD_EMOTES, SNEKI_FILE_TITLES } from './emotes.mjs'
 import { ToyWindow } from './toy-window.mjs'
+import { PermissionWindow } from './perm-window.mjs'
+import { MiniSubagentWindows } from './mini-windows.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
 import { hats, snacks } from './life.mjs'
@@ -126,6 +128,15 @@ pets.onLost = () => {
 }
 
 const toy = new ToyWindow((opts) => new BrowserWindow({ ...options, ...opts }), path.join(src, 'toy.html'))
+const permWin = new PermissionWindow(
+  (opts) => new BrowserWindow({ ...options, ...opts }),
+  path.join(src, 'perm.html'),
+)
+const minis = new MiniSubagentWindows(
+  (opts) => new BrowserWindow({ ...options, ...opts }),
+  path.join(src, 'mini.html'),
+)
+let lastMiniStep = Date.now()
 
 function refresh(force = false, readyActor) {
   const now = Date.now()
@@ -210,6 +221,11 @@ function refresh(force = false, readyActor) {
     decor.render(displays, p, hide || presence.parked, company.actors)
   }
   toy.render(hide ? null : social.relay?.object, p.top, p.pass)
+  const permHead = permWin.queue[0]
+  const permActor = permHead
+    ? company.actors.find((m) => m.life.sessions.has(permHead.session)) || active()
+    : null
+  permWin.render(hide ? null : permActor, nightTheme, p.top)
   if (panel && !panel.isDestroyed() && (panel.isVisible() || force)) {
     const a = active(),
       personal = a.life.prefs
@@ -357,9 +373,13 @@ function frame() {
     !pets.hidden &&
     !p.paused &&
     (company.social.relay ||
+      minis.active ||
       company.actors.some((a) =>
         a.body.motion?.type === 'visit' ? movingVisit(a.body.motion, now) : a.body.motion || a.hugUntil,
       ))
+  const miniDt = Math.min(0.05, Math.max(0.008, (now - lastMiniStep) / 1000))
+  lastMiniStep = now
+  if (minis.active) minis.step(miniDt, now, pets.hidden || company.presence.state === 'present', p.top)
   const follow = readWindow && p.perch && p.gravity && !company.presence.parked && !p.paused
   const interval = sampleInterval(p, follow, onBattery)
   // Keep hit testing responsive without running the whole world on every poll.
@@ -372,7 +392,11 @@ function frame() {
     company.presence.calm ||
     company.fullscreen ||
     !!company.social.pair
-  if (company.pendingDebugCare && !quietNow && !p.quiet && !p.focusEnd && (p.careMode || 'gentle') !== 'off') {
+  const idleMs = (powerMonitor.getSystemIdleTime?.() || 0) * 1000
+  const dueSched = care?.dueSchedule(now, idleMs, p, quietNow, active()?.life.prefs.persona || 'clawd')
+  if (dueSched) {
+    triggerCare(dueSched).catch(() => {})
+  } else if (company.pendingDebugCare && !quietNow && !p.quiet && !p.focusEnd && (p.careMode || 'gentle') !== 'off') {
     company.pendingDebugCare = 0
     triggerCare({ scene: 'debug' }).catch(() => {})
   } else {
@@ -489,6 +513,11 @@ function change(key, value) {
     company.pending = null
     company.social.stop(now)
   }
+  if (key === 'claudeMinis' && !value) minis.clear(now)
+  if (key === 'claudePermBubble' && !value) {
+    claude?.clearPermissions()
+    permWin.clear()
+  }
   if (!p.fullQuiet) company.fullscreen = false
   if (!p.perch || !p.gravity) company.surface(null, now)
   if (key === 'top') {
@@ -509,7 +538,15 @@ function menu() {
     quit: () => app.quit(),
   })
 }
-async function triggerCare({ actor, scene, ritual = false, manual = false, customText = '' } = {}) {
+async function triggerCare({
+  actor,
+  scene,
+  ritual = false,
+  manual = false,
+  customText = '',
+  customTitle = '',
+  customAction = '',
+} = {}) {
   if (!care || care.busy) return null
   const p = company.prefs
   const now = Date.now()
@@ -527,6 +564,8 @@ async function triggerCare({ actor, scene, ritual = false, manual = false, custo
       scene,
       ritual,
       customText,
+      customTitle,
+      customAction,
       persona: target.life.prefs.persona || 'clawd',
       name: target.life.prefs.name,
       owner: p.owner,
@@ -883,12 +922,41 @@ async function action(name, value, source = active()) {
         company.interact(source, 'win', null, Date.now())
       }
       break
+    case 'permDecide': {
+      const { id, behavior } = value || {}
+      if (id === 'demo-perm') {
+        permWin.remove('demo-perm')
+        if (behavior === 'allow') source.life.show('code_lgtm', '已批准执行！', Date.now(), 2600)
+        else if (behavior === 'deny') source.life.show('emo_shy', '已拒绝该操作。', Date.now(), 2600)
+        break
+      }
+      const decided = claude?.decidePermission(id, behavior || 'pass')
+      if (decided) {
+        if (behavior === 'allow') source.life.show('code_lgtm', '已允许执行！', Date.now(), 2400)
+        else if (behavior === 'deny') source.life.show('emo_shy', '已拒绝操作。', Date.now(), 2400)
+      }
+      break
+    }
     case 'demo':
-      if (value === 'end') life.sessions.delete('demo')
-      else {
+      if (value === 'end') {
+        life.sessions.delete('demo')
+        minis.clear(Date.now())
+        permWin.remove('demo-perm')
+      } else {
         life.reaction = null
         life.prefs.nap = false
         life.event('demo', value, Date.now())
+        if (value === 'done') source.cue = { kind: 'done', at: Date.now() }
+        if (value === 'subagent' && p.claudeMinis !== false) minis.spawn('demo-sub-' + Date.now(), source, Date.now())
+        if (value === 'permission' && p.claudePermBubble !== false) {
+          permWin.push({
+            id: 'demo-perm',
+            session: 'demo',
+            toolName: 'Bash',
+            toolDetail: 'npm test -- demo-preview',
+            folder: 'Komorebi-Clawd',
+          })
+        }
       }
       break
     case 'link': {
@@ -1093,24 +1161,46 @@ async function start() {
       console.warn('窗口感知不可用，保留桌面重力', err.message)
     }
   }
-  claude = integration(data, process.execPath, (sid, state, meta) => {
-    const now = Date.now()
-    company.signal(sid, state, now, meta)
-    if (
-      state === 'permission' &&
-      !p.quiet &&
-      process.platform === 'win32' &&
-      now - lastPermBalloon >= 15000
-    ) {
-      lastPermBalloon = now
-      tray?.displayBalloon({
-        title: 'Claude Code 等你确认',
-        content: '桌宠提醒：有一个操作正在等你批准哦。',
-        silent: true,
-      })
-    }
-    refresh()
-  })
+  claude = integration(
+    data,
+    process.execPath,
+    (sid, state, meta) => {
+      const now = Date.now()
+      const who = company.signal(sid, state, now, meta)
+      if (state === 'subagent_start' && p.claudeMinis !== false) {
+        minis.spawn(meta.subagent || sid + ':' + now, who || active(), now)
+      } else if (state === 'subagent_stop') {
+        minis.dismiss(meta.subagent || sid, now)
+      } else if (state === 'end') {
+        minis.clear(now)
+      }
+      if (
+        state === 'permission' &&
+        !p.quiet &&
+        process.platform === 'win32' &&
+        now - lastPermBalloon >= 15000
+      ) {
+        lastPermBalloon = now
+        tray?.displayBalloon({
+          title: 'Claude Code 等你确认',
+          content: '桌宠提醒：有一个操作正在等你批准哦。',
+          silent: true,
+        })
+      }
+      refresh()
+    },
+    {
+      allowInteractivePermission: () => company?.prefs?.claudePermBubble !== false,
+      onPermission: (req) => {
+        permWin.push(req)
+        refresh(true)
+      },
+      onPermissionGone: (id) => {
+        permWin.remove(id)
+        refresh(true)
+      },
+    },
+  )
   const hookInfo = claude.status()
   if (hookInfo.global || hookInfo.partial) {
     try {
@@ -1226,6 +1316,8 @@ async function start() {
   app.once('before-quit', () => {
     clearTimeout(frameTimer)
     if (p.shortcuts) shortcuts(false)
+    permWin.clear()
+    minis.destroyAll()
     claude.close()
     save()
     pets.reconcile([], p)

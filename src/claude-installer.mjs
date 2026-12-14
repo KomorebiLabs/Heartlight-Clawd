@@ -76,15 +76,16 @@ export function findNodeBinary(options = {}) {
   return null
 }
 
-export function buildHookSpec({ exe, nodeBin, script, pipe, platform = process.platform }) {
+export function buildHookSpec({ exe, nodeBin, script, pipe, platform = process.platform, interactive = false }) {
   const windows = platform === 'win32'
+  const extra = interactive ? ['--interactive'] : []
   if (nodeBin) {
     return {
       type: 'command',
       command: nodeBin,
-      args: [script, pipe],
-      async: true,
-      timeout: 5,
+      args: [script, pipe, ...extra],
+      async: !interactive,
+      timeout: interactive ? 300 : 5,
     }
   }
   const quote = (s) => "'" + String(s).replaceAll("'", windows ? "''" : "'\\''") + "'"
@@ -92,9 +93,9 @@ export function buildHookSpec({ exe, nodeBin, script, pipe, platform = process.p
   return {
     type: 'command',
     ...(windows ? { shell: 'powershell' } : {}),
-    command: prefix + [exe, script, pipe].map(quote).join(' '),
-    async: true,
-    timeout: 5,
+    command: prefix + [exe, script, pipe, ...extra].map(quote).join(' '),
+    async: !interactive,
+    timeout: interactive ? 300 : 5,
   }
 }
 
@@ -209,7 +210,8 @@ export function installGlobalHooks(hookSpec, options = {}) {
   const hooks = data.hooks && typeof data.hooks === 'object' && !Array.isArray(data.hooks) ? { ...data.hooks } : {}
   for (const event of GLOBAL_EVENTS) {
     const cleaned = Array.isArray(hooks[event]) ? stripManagedFromEntries(hooks[event]) : []
-    cleaned.push({ matcher: '', hooks: [{ ...hookSpec }] })
+    const spec = event === 'PermissionRequest' && options.permissionSpec ? options.permissionSpec : hookSpec
+    cleaned.push({ matcher: '', hooks: [{ ...spec }] })
     hooks[event] = cleaned
   }
   writeSettingsAtomic(settingsPath, { ...data, hooks }, existed)

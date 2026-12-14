@@ -65,13 +65,38 @@ export function followLedge(team, a, now, previousSample, status) {
     next.rect.height === old.rect.height &&
     Math.abs(next.rect.x - old.rect.x - dx) < 2 &&
     Math.abs(next.rect.y - old.rect.y - dy) < 2
-  const speed = translated ? Math.hypot(dx, dy) / dt : 0
-  if (speed > 900) {
-    body.fall(clamp((dx * 0.4) / dt, -650, 650), clamp((dy * 0.3) / dt - 150, -500, 360))
-    if (body.motion) body.motion.panic = true
+  const vx = translated ? dx / dt : 0
+  const vy = translated ? dy / dt : 0
+  const speed = translated ? Math.hypot(vx, vy) : 0
+  const prev = a.winVel && a.winVel.id === old.id && now - a.winVel.at < 450 ? a.winVel : null
+  const prevSpeed = prev ? Math.hypot(prev.vx, prev.vy) : 0
+  const suddenStop =
+    translated &&
+    prev &&
+    prevSpeed > 420 &&
+    speed < prevSpeed * 0.55 &&
+    Math.hypot(vx - prev.vx, vy - prev.vy) > 460
+  if (suddenStop) {
+    a.winVel = null
+    body.fall(clamp(prev.vx * 0.65, -760, 760), clamp(prev.vy * 0.45 - 190, -540, 260))
+    if (body.motion) {
+      body.motion.panic = true
+      body.motion.allowCling = true
+    }
     a.skipLedge = now + 900
     return
   }
+  if (speed > 900) {
+    a.winVel = null
+    body.fall(clamp((dx * 0.4) / dt, -650, 650), clamp((dy * 0.3) / dt - 150, -500, 360))
+    if (body.motion) {
+      body.motion.panic = true
+      body.motion.allowCling = true
+    }
+    a.skipLedge = now + 900
+    return
+  }
+  a.winVel = translated ? { id: old.id, vx, vy, at: now } : null
   body.follow(next)
   if (speed > 230) {
     if (body.motion?.type === 'walk') body.motion = null
@@ -83,6 +108,14 @@ export function followLedge(team, a, now, previousSample, status) {
 export function windowPose(a, now) {
   const { body } = a
   const m = body.motion
+  if (m?.type === 'cling') {
+    return {
+      id: 'drag',
+      text: a.life.prefs.persona === 'sneki' ? '啪嘶！贴在墙上啦！' : '啪叽！贴住啦！',
+      edgeAction: 'hang',
+      clingSide: m.side,
+    }
+  }
   if (m?.type === 'climb') {
     const t = now - m.start
     if (m.kind === 'screen-wall') {

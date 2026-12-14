@@ -51,32 +51,118 @@ export function integration(data, exe, onEvent, options = {}) {
   const launch = "claude --settings '" + file.replaceAll("'", windows ? "''" : "'\\''") + "'"
   let server
   let lastSignalAt = 0
+  let nextPermId = 1
+  const pendingPerms = new Map()
+
+  function decidePermission(id, behavior = 'pass') {
+    const entry = pendingPerms.get(id)
+    if (!entry) return false
+    pendingPerms.delete(id)
+    clearTimeout(entry.timer)
+    let line = '\n'
+    if (behavior === 'allow') {
+      line =
+        JSON.stringify({
+          hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } },
+        }) + '\n'
+    } else if (behavior === 'deny') {
+      line =
+        JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: 'PermissionRequest',
+            decision: { behavior: 'deny', message: 'Denied from Komorebi Clawd desktop pet.' },
+          },
+        }) + '\n'
+    }
+    try {
+      if (!entry.socket.destroyed) entry.socket.end(line)
+    } catch {
+      // Ignore already-closed pipe.
+    }
+    options.onPermissionGone?.(id)
+    return true
+  }
+
+  function clearPermissions(sessionFilter = null) {
+    for (const [id, entry] of [...pendingPerms]) {
+      if (sessionFilter && entry.session !== sessionFilter) continue
+      decidePermission(id, 'pass')
+    }
+  }
 
   function listen() {
     if (server) return
     if (!windows) fs.rmSync(pipe, { force: true })
     server = net.createServer((socket) => {
       let raw = ''
-      socket.setTimeout(1800, () => socket.destroy())
-      socket.on('error', () => socket.destroy())
-      socket.on('data', (chunk) => {
-        raw += chunk
-        if (raw.length > 512) socket.destroy()
+      let handled = false
+      socket.setTimeout(1800, () => {
+        if (!handled) socket.destroy()
       })
-      socket.on('end', () => {
+      socket.on('error', () => socket.destroy())
+      const processLine = (text) => {
+        if (handled) return
+        handled = true
         let msg
         try {
-          msg = JSON.parse(raw)
+          msg = JSON.parse(text.trim())
         } catch {
+          socket.destroy()
           return
         }
-        if (/^[a-f0-9]{16}$/.test(msg?.session) && typeof msg.state === 'string') {
-          lastSignalAt = Date.now()
-          const meta = {}
-          if (/^[a-f0-9]{16}$/.test(msg.subagent)) meta.subagent = msg.subagent
-          if (msg.client === 'app') meta.client = 'app'
-          onEvent(msg.session, msg.state, meta)
+        if (!/^[a-f0-9]{16}$/.test(msg?.session) || typeof msg.state !== 'string') {
+          socket.destroy()
+          return
         }
+        lastSignalAt = Date.now()
+        const meta = {}
+        if (/^[a-f0-9]{16}$/.test(msg.subagent)) meta.subagent = msg.subagent
+        if (msg.client === 'app') meta.client = 'app'
+
+        if (msg.ask === true && msg.state === 'permission') {
+          onEvent(msg.session, 'permission', meta)
+          const enabled = options.allowInteractivePermission ? !!options.allowInteractivePermission() : true
+          if (!enabled || !options.onPermission) {
+            socket.end('\n')
+            return
+          }
+          socket.setTimeout(0)
+          const id = nextPermId++
+          const timer = setTimeout(() => decidePermission(id, 'pass'), 285000)
+          timer.unref?.()
+          pendingPerms.set(id, { socket, session: msg.session, timer })
+          socket.once('close', () => {
+            if (pendingPerms.delete(id)) {
+              clearTimeout(timer)
+              options.onPermissionGone?.(id)
+            }
+          })
+          options.onPermission({
+            id,
+            session: msg.session,
+            toolName: typeof msg.toolName === 'string' ? msg.toolName.slice(0, 48) : '工具调用',
+            toolDetail: typeof msg.toolDetail === 'string' ? msg.toolDetail.slice(0, 220) : '',
+            folder: typeof msg.folder === 'string' ? msg.folder.slice(0, 48) : '',
+            client: meta.client || 'cli',
+          })
+          return
+        }
+
+        if (msg.state !== 'permission') clearPermissions(msg.session)
+        onEvent(msg.session, msg.state, meta)
+        socket.end()
+      }
+      socket.on('data', (chunk) => {
+        raw += chunk
+        if (raw.length > 2048) {
+          socket.destroy()
+          return
+        }
+        const idx = raw.indexOf('\n')
+        if (idx >= 0) processLine(raw.slice(0, idx))
+      })
+      socket.on('end', () => {
+        if (!handled && raw.trim()) processLine(raw)
       })
     })
     server.on('error', (error) => {
@@ -85,10 +171,10 @@ export function integration(data, exe, onEvent, options = {}) {
     server.listen(pipe)
   }
 
-  function globalHookSpec() {
+  function globalHookSpec(interactive = false) {
     const deployed = deployBridge(bridge, data)
     const nodeBin = options.nodeBin !== undefined ? options.nodeBin : findNodeBinary(options)
-    return buildHookSpec({ exe, nodeBin, script: deployed, pipe, platform: options.platform })
+    return buildHookSpec({ exe, nodeBin, script: deployed, pipe, platform: options.platform, interactive })
   }
 
   function enable() {
@@ -99,11 +185,13 @@ export function integration(data, exe, onEvent, options = {}) {
 
   function enableGlobal() {
     listen()
-    const spec = globalHookSpec()
-    return installGlobalHooks(spec, options)
+    const spec = globalHookSpec(false)
+    const permissionSpec = globalHookSpec(true)
+    return installGlobalHooks(spec, { ...options, permissionSpec })
   }
 
   function disable() {
+    clearPermissions()
     server?.close()
     server = null
     fs.rmSync(file, { force: true })
@@ -160,10 +248,16 @@ export function integration(data, exe, onEvent, options = {}) {
     enableGlobal,
     disable,
     disableGlobal,
+    decidePermission,
+    clearPermissions,
+    pendingCount: () => pendingPerms.size,
     status,
     selfTest,
     pipe,
     file,
-    close: () => server?.close(),
+    close: () => {
+      clearPermissions()
+      server?.close()
+    },
   }
 }

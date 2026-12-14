@@ -255,9 +255,14 @@ export class PetWindows {
       : chroma
         ? 'chroma'
         : ''
-    const edgeHidden = !!(a.view.peek || a.view.sidePeek || a.view.conceal || m?.type === 'climb')
+    const edgeHidden = !!(a.view.peek || a.view.sidePeek || a.view.conceal || a.view.clingSide || m?.type === 'climb' || m?.type === 'cling')
     const airborne = !!(a.drag || m?.type === 'air' || m?.type === 'hop' || m?.type === 'travel')
     const shadow = edgeHidden ? 'none' : airborne ? 'air' : 'ground'
+    const thinking =
+      !quiet &&
+      !p.eco &&
+      a.life.sessions.size > 0 &&
+      ['think', 'plan', 'read', 'search', 'compact'].includes(a.view.kind)
     const night = !!nightTheme
     force ||=
       entry.facing !== facing ||
@@ -267,11 +272,13 @@ export class PetWindows {
       !!cue ||
       entry.signalTone !== signalTone ||
       entry.shadow !== shadow ||
+      entry.thinking !== thinking ||
       entry.night !== night
     entry.facing = facing
     entry.still = still
     entry.signalTone = signalTone
     entry.shadow = shadow
+    entry.thinking = thinking
     entry.night = night
     const layout = spriteBox(a.body)
     const changed = layout.size !== entry.layout?.size || layout.top !== entry.layout.top
@@ -334,6 +341,7 @@ export class PetWindows {
       cue,
       signalTone,
       shadow,
+      thinking,
       still,
       member: a.id,
       prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco, persona, night },

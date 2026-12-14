@@ -193,7 +193,10 @@ export class Body {
       }
     }
     this.fall(vx, vy)
-    if (this.motion) this.motion.releasedAt = now
+    if (this.motion) {
+      this.motion.releasedAt = now
+      if (Math.abs(vx) >= 720) this.motion.allowCling = true
+    }
   }
   walk(x, speed = 85) {
     const { min, max } = this.range
@@ -277,6 +280,22 @@ export class Body {
         this.motion = null
         return 'perch'
       }
+    } else if (m.type === 'cling') {
+      const { min, max } = this.range
+      b.x = m.side === 'left' ? min : max
+      if (now >= m.slideUntil) {
+        const inward = m.side === 'left' ? 1 : -1
+        this.fall(inward * 145, -135)
+        return 'uncling'
+      }
+      if (now >= m.holdUntil) {
+        b.y = Math.min(this.floor, b.y + 68 * dt)
+        if (b.y >= this.floor) {
+          this.motion = null
+          return 'land'
+        }
+      }
+      return
     } else {
       const { min, max } = this.range
       const y = b.y + m.vy * dt + 1200 * dt * dt
@@ -290,6 +309,24 @@ export class Body {
         }
       }
       if (y >= this.floor && m.vy + 2400 * dt >= 0) return touchdown(this, m, dt)
+      if (m.allowCling && Math.abs(m.vx) >= 820 && y < this.floor - 48) {
+        const nextX = b.x + m.vx * dt
+        if (nextX < min || nextX > max) {
+          const side = nextX < min ? 'left' : 'right'
+          b.x = side === 'left' ? min : max
+          b.y = clamp(y, this.area.y, this.floor - 48)
+          const impact = Math.abs(m.vx)
+          this.motion = {
+            type: 'cling',
+            side,
+            start: now,
+            holdUntil: now + 1500,
+            slideUntil: now + 2350,
+            impact,
+          }
+          return 'cling'
+        }
+      }
       coast(b, m, dt, min, max)
       b.y = y
       m.vy += 2400 * dt

@@ -437,6 +437,28 @@ export async function requestLlmCare(config, opts, fetchImpl = globalThis.fetch)
   }
 }
 
+export function inHourWindow(hour, from = 9, to = 22) {
+  return from <= to ? hour >= from && hour <= to : hour >= from || hour <= to
+}
+
+export function buildChimeLine(hour, persona = 'clawd') {
+  const sneki = persona === 'sneki'
+  const hh = String(hour).padStart(2, '0') + ':00'
+  if (hour === 9) return sneki ? '嘶～09:00 啦，今天也全绿开局！' : '铛铛～09:00 啦，元气开启新一天！'
+  if (hour === 12) return sneki ? '嘶～12:00 整！快去干饭回血！' : '铛铛～12:00 啦，午饭时间到！'
+  if (hour === 15) return sneki ? '15:00 下午茶时刻，嘶～喝口水吧！' : '15:00 啦，起来喝杯下午茶歇会儿～'
+  if (hour === 18) return sneki ? '嘶～18:00 啦，别忘吃晚饭哦！' : '铛铛～18:00 啦，辛苦一天记得吃晚饭！'
+  if (hour >= 22) return sneki ? hh + ' 啦，准备收工早点盘窝睡觉！' : hh + ' 啦，慢慢收尾准备早点休息哦～'
+  return sneki ? '嘶～现在 ' + hh + ' 整，状态稳稳的！' : '铛铛～现在 ' + hh + ' 啦，记得眨眨眼！'
+}
+
+export function buildRestLine(workedMin, persona = 'clawd') {
+  const m = Math.max(1, Math.round(workedMin))
+  return persona === 'sneki'
+    ? '嘶～已连用 ' + m + ' 分钟，起来活动 2 分钟护护眼！'
+    : '已连续用电脑 ' + m + ' 分钟啦，起身伸个懒腰吧！'
+}
+
 export class CareEngine {
   constructor(llmStore, fetchImpl = globalThis.fetch, startAt = Date.now()) {
     this.llmStore = llmStore
@@ -447,10 +469,64 @@ export class CareEngine {
     this.ritualDay = ''
     this.bootUntil = startAt + 90 * 1000
     this.nextAt = 0
+    this.lastChimeKey = this.hourKey(startAt)
+    this.activeSince = null
+    this.lastRestAt = null
+    this.lastRestTick = null
     this.busy = false
     this.latest = null
     this.history = []
     this.serial = 0
+  }
+  hourKey(now) {
+    const d = new Date(now)
+    return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + '-' + d.getHours()
+  }
+  dueSchedule(now, idleMs, prefs, quietState = false, persona = 'clawd') {
+    if (this.busy || quietState || prefs.quiet || prefs.focusEnd) return null
+    const d = new Date(now)
+    const hKey = this.hourKey(now)
+    if (hKey !== this.lastChimeKey) {
+      this.lastChimeKey = hKey
+      const grace = d.getMinutes() * 60000 + d.getSeconds() * 1000
+      const from = Number.isInteger(prefs.chimeFrom) ? prefs.chimeFrom : 9
+      const to = Number.isInteger(prefs.chimeTo) ? prefs.chimeTo : 22
+      if (prefs.chimeEnabled !== false && grace <= 3 * 60000 && inHourWindow(d.getHours(), from, to)) {
+        this.nextAt = Math.max(this.nextAt || 0, now + 12 * 60000)
+        return {
+          scene: 'chime',
+          customText: buildChimeLine(d.getHours(), persona),
+          customTitle: '整点报时',
+          customAction: 'emo_nihao',
+        }
+      }
+    }
+    const restMin = Number.isInteger(prefs.restMinutes) ? prefs.restMinutes : 45
+    const awayMs = 5 * 60000
+    const slept = this.lastRestTick != null && now - this.lastRestTick >= awayMs
+    this.lastRestTick = now
+    if (idleMs >= awayMs || slept) {
+      this.activeSince = null
+      this.lastRestAt = null
+      if (idleMs >= awayMs) return null
+    }
+    if (this.activeSince == null) this.activeSince = now - Math.min(idleMs, awayMs)
+    if (restMin > 0) {
+      const dueAt =
+        this.lastRestAt != null ? this.lastRestAt + 20 * 60000 : this.activeSince + restMin * 60000
+      if (now >= dueAt) {
+        this.lastRestAt = now
+        this.nextAt = Math.max(this.nextAt || 0, now + 12 * 60000)
+        const worked = Math.max(restMin, Math.round((now - this.activeSince) / 60000))
+        return {
+          scene: 'rest',
+          customText: buildRestLine(worked, persona),
+          customTitle: '休息提醒',
+          customAction: 'stretch_tall',
+        }
+      }
+    }
+    return null
   }
   resetDay(now) {
     const day = localDay(now)
@@ -505,6 +581,8 @@ export class CareEngine {
     ritual = false,
     userMessage = '',
     customText = '',
+    customTitle = '',
+    customAction = '',
   }) {
     this.resetDay(now)
     const chosenScene = scene || sceneForTime(now, false)
@@ -514,10 +592,10 @@ export class CareEngine {
     let source = 'builtin'
 
     if (customText) {
-      action = 'emo_nihao'
-      text = customText.slice(0, 28)
-      title = sceneTitles.custom
-      source = 'reminder'
+      action = customAction || 'emo_nihao'
+      text = customText.slice(0, 32)
+      title = customTitle || sceneTitles[chosenScene] || sceneTitles.custom
+      source = chosenScene === 'chime' || chosenScene === 'rest' ? 'schedule' : 'reminder'
     } else {
       const built = pickBuiltInCare(chosenScene, persona, owner, this.recent)
       this.recent.push(built.raw)

@@ -49,11 +49,22 @@ function rememberView(a) {
 
 function finishToss(a, now, placed, random = Math.random) {
   const gentle = a.toss === 'emo_relieved'
-  const text = landingLine(a.life.prefs, gentle ? (placed ? 'placed' : 'soft') : 'dizzy', random)
-  a.life.show(a.toss, text, now, placed ? 3000 : 3300)
+  const impact = a.peakImpact || 0
+  const fx = placed
+    ? null
+    : impact >= 1320 || a.toss === 'dizzy'
+      ? 'splat'
+      : impact >= 820
+        ? 'hero'
+        : null
+  const kind = fx || (gentle ? (placed ? 'placed' : 'soft') : 'dizzy')
+  const text = landingLine(a.life.prefs, kind, random)
+  a.life.show(a.toss, text, now, placed ? 3000 : fx ? 3600 : 3300)
   // A placement already has its own settling motion. Don't replay a tap jump.
   a.life.reaction.landing = true
+  if (fx) a.life.reaction.landingFx = fx
   a.toss = null
+  a.peakImpact = 0
 }
 
 const milestones = [
@@ -482,6 +493,7 @@ export class Company {
       a.skipLedge = 0
       a.gripUntil = 0
       a.toss = null
+      a.peakImpact = 0
       if (a.duet) this.social.stop(now)
       a.hugUntil = 0
       body.seat = null
@@ -813,9 +825,10 @@ export class Company {
         } else event = body.advance(dt, now, now < a.skipLedge ? false : target)
       }
       if (event === 'perch') a.perchedAt = now
-      if (event === 'land' || event === 'perch' || event === 'bounce') {
-        a.touchdown = motion.impact ?? 360
+      if (event === 'land' || event === 'perch' || event === 'bounce' || event === 'cling') {
+        a.touchdown = motion?.impact ?? 360
         a.touchdownAt = now
+        if (event !== 'cling') a.peakImpact = Math.max(a.peakImpact || 0, a.touchdown)
       }
       if ((event === 'land' || event === 'bounce') && (motion?.panic || a.touchdown > 640))
         this.ambient.queue('fall', a, now)
@@ -838,10 +851,15 @@ export class Company {
       if (event === 'perch' || event === 'land') {
         if (a.toss) finishToss(a, now, false, this.random)
         else if (!life.prefs.nap && !life.sessions.size && !p.focusEnd && !(life.reaction?.until > now)) {
-          if (event === 'land') life.show('idle', landingLine(life.prefs, 'land', this.random), now, 1800)
-          else if (body.support.kind === 'fullscreen') life.show('read_glasses', '', now, 7000)
+          if (event === 'land') {
+            const impact = a.peakImpact || 0
+            const fx = impact >= 1320 ? 'splat' : impact >= 820 ? 'hero' : null
+            life.show(fx === 'splat' ? 'emo_dizzy' : 'idle', landingLine(life.prefs, fx || 'land', this.random), now, fx ? 2800 : 1800)
+            if (fx) life.reaction.landingFx = fx
+          } else if (body.support.kind === 'fullscreen') life.show('read_glasses', '', now, 7000)
           else life.show('idle', landingLine(life.prefs, 'perch', this.random), now, 3000)
         }
+        a.peakImpact = 0
       }
       const view = life.visual(now, {
         date,

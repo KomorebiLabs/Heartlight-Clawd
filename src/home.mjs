@@ -66,6 +66,9 @@ const switches = {
   autoSleep: '深夜自动睡觉',
   dark: '深色桌面贴纸',
   sound: '跳舞时播放旋律',
+  chimeEnabled: '整点报时（09:00–22:00）',
+  claudeMinis: 'Claude 子代理空降迷你 Clawd',
+  claudePermBubble: '桌面气泡批复 Claude 权限',
 }
 for (const [key, text] of Object.entries(switches)) {
   const label = document.createElement('label')
@@ -96,7 +99,8 @@ all('[data-key]').forEach((input) => {
       input.dataset.key,
       input.type === 'checkbox'
         ? input.checked
-        : ['count', 'gifScale'].includes(input.dataset.key) || Object.hasOwn(ranges, input.dataset.key)
+        : ['count', 'gifScale', 'restMinutes'].includes(input.dataset.key) ||
+            Object.hasOwn(ranges, input.dataset.key)
           ? Number(input.value)
           : input.value,
     ])
@@ -310,7 +314,13 @@ window.desk.onState((next) => {
     careCard.classList.toggle('sneki', c.persona === 'sneki')
     $('careTitle').textContent = '♥ ' + c.name + ' · ' + c.title
     $('careBadge').textContent =
-      c.source === 'llm' ? '自定义 AI' : c.source === 'reminder' ? '自定义提醒' : '内置暖心库'
+      c.source === 'llm'
+        ? '自定义 AI'
+        : c.source === 'schedule'
+          ? '定时提醒'
+          : c.source === 'reminder'
+            ? '自定义提醒'
+            : '内置暖心库'
     $('careText').textContent = c.text
     const echoEl = $('careEcho')
     if (c.echo) {

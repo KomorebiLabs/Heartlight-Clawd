@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'"
+    />
+    <title>Claude 权限确认</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 6px;
+        background: transparent;
+        font: 13px/1.45 'Microsoft YaHei UI', sans-serif;
+        user-select: none;
+        overflow: hidden;
+      }
+      .card {
+        position: relative;
+        background: #fffaf0;
+        color: #37332e;
+        border: 1.5px solid #c96144;
+        border-radius: 14px;
+        padding: 10px 12px 11px;
+        box-shadow: 0 8px 22px rgba(45, 25, 14, 0.24);
+        animation: pop-in 0.18s ease-out;
+      }
+      body.dark .card {
+        background: #231f1c;
+        color: #f2e8da;
+        border-color: #df7455;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      }
+      body.sneki .card {
+        border-color: #3bb927;
+      }
+      @keyframes pop-in {
+        from { opacity: 0; transform: translateY(6px) scale(0.96); }
+        to { opacity: 1; transform: none; }
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding-right: 22px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #e05246;
+        flex-shrink: 0;
+        box-shadow: 0 0 6px #e05246aa;
+      }
+      .title {
+        font-weight: 700;
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .badge {
+        margin-left: auto;
+        font-size: 11px;
+        color: #8c7b69;
+        flex-shrink: 0;
+      }
+      .close {
+        position: absolute;
+        top: 6px;
+        right: 7px;
+        width: 22px;
+        height: 22px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: #8c7b69;
+        font-size: 15px;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .close:hover {
+        background: rgba(185, 78, 52, 0.12);
+        color: #b94e34;
+      }
+      .meta {
+        margin-top: 3px;
+        font-size: 11.5px;
+        color: #827864;
+      }
+      body.dark .meta,
+      body.dark .badge {
+        color: #aa9e8e;
+      }
+      pre {
+        margin: 7px 0 0;
+        padding: 6px 8px;
+        max-height: 66px;
+        overflow: auto;
+        border-radius: 8px;
+        background: rgba(130, 110, 90, 0.1);
+        font: 11.5px/1.4 Consolas, 'Cascadia Mono', monospace;
+        white-space: pre-wrap;
+        word-break: break-all;
+        user-select: text;
+      }
+      body.dark pre {
+        background: rgba(255, 255, 255, 0.07);
+      }
+      .ops {
+        display: flex;
+        gap: 7px;
+        margin-top: 9px;
+      }
+      .ops button {
+        flex: 1;
+        padding: 6px 10px;
+        border-radius: 9px;
+        border: 1px solid #dfd5c5;
+        background: #fffdf9;
+        color: inherit;
+        font: 600 12.5px/1.2 inherit;
+        cursor: pointer;
+        transition: transform 0.1s, background 0.14s;
+      }
+      body.dark .ops button {
+        background: #2f2a26;
+        border-color: #463e37;
+      }
+      .ops button:hover {
+        background: #f4eadc;
+      }
+      body.dark .ops button:hover {
+        background: #3a342f;
+      }
+      .ops button:active {
+        transform: translateY(1px);
+      }
+      .ops button.allow {
+        background: #2e9a3d;
+        border-color: transparent;
+        color: #fff;
+      }
+      .ops button.allow:hover {
+        background: #258132;
+      }
+      .ops button.deny {
+        color: #c24236;
+      }
+      body.dark .ops button.deny {
+        color: #ff8276;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <button class="close" id="pass" title="关闭并回终端决定">×</button>
+      <div class="head">
+        <span class="dot"></span>
+        <span class="title" id="title">Claude 请求授权</span>
+        <span class="badge" id="queue"></span>
+      </div>
+      <div class="meta" id="meta">关闭此框将交回终端处理</div>
+      <pre id="code" hidden></pre>
+      <div class="ops">
+        <button class="allow" id="allow">✓ 允许</button>
+        <button class="deny" id="deny">✕ 拒绝</button>
+      </div>
+    </div>
+    <script>
+      let currentId = null
+      const $ = (id) => document.getElementById(id)
+      window.desk.onState((s) => {
+        if (!s) return
+        currentId = s.id
+        document.body.classList.toggle('dark', !!s.night)
+        document.body.classList.toggle('sneki', s.persona === 'sneki')
+        $('title').textContent = 'Claude 请求使用 ' + (s.toolName || '工具')
+        $('queue').textContent = s.total > 1 ? '1 / ' + s.total : ''
+        $('meta').textContent = (s.folder ? s.folder + ' · ' : '') + '点 × 回终端自己选'
+        const code = $('code')
+        if (s.toolDetail) {
+          code.hidden = false
+          code.textContent = s.toolDetail
+        } else {
+          code.hidden = true
+        }
+      })
+      const send = (behavior) => {
+        if (currentId == null) return
+        window.desk.act('permDecide', { id: currentId, behavior })
+      }
+      $('allow').onclick = () => send('allow')
+      $('deny').onclick = () => send('deny')
+      $('pass').onclick = () => send('pass')
+    </script>
+  </body>
+</html>

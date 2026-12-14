@@ -24,6 +24,9 @@ export const switches = [
   'decor',
   'shortcuts',
   'paused',
+  'chimeEnabled',
+  'claudeMinis',
+  'claudePermBubble',
 ]
 export const ranges = {
   size: [64, 288],
@@ -31,6 +34,8 @@ export const ranges = {
   activityLevel: [1, 4],
   workAfter: [1, 60],
   awayAfter: [1, 60],
+  chimeFrom: [0, 23],
+  chimeTo: [0, 23],
 }
 export function allowed(key, value) {
   if (Object.hasOwn(ranges, key)) {
@@ -41,6 +46,7 @@ export function allowed(key, value) {
   if (key === 'fullAction') return ['rest', 'hide'].includes(value)
   if (key === 'theme') return ['auto', 'system', 'light', 'dark'].includes(value)
   if (key === 'careMode') return ['off', 'gentle', 'warm'].includes(value)
+  if (key === 'restMinutes') return [0, 30, 45, 60, 90].includes(value)
   if (key === 'careReminders') return validReminders(value)
   if (key === 'calendar')
     return (

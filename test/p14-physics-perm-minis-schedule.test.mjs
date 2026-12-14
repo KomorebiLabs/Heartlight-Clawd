@@ -1,0 +1,288 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { Body } from '../src/physics.mjs'
+import { Company } from '../src/company.mjs'
+import { followLedge, windowPose } from '../src/window-motion.mjs'
+import { integration } from '../src/claude.mjs'
+import { buildHookSpec, installGlobalHooks } from '../src/claude-installer.mjs'
+import { CareEngine } from '../src/care.mjs'
+import { MiniSubagentWindows } from '../src/mini-windows.mjs'
+import bridge from '../src/bridge.cjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/catalog.json'), 'utf8'))
+const area = { id: 'm1', x: 0, y: 0, width: 1280, height: 760 }
+
+test('high-speed throw sticks to screen wall (wall-cling) then slides and pops off', () => {
+  const b = new Body({ x: 1020, y: 260, width: 140, height: 176 }, area)
+  const t0 = 10000
+  b.drop(1150, -40, t0)
+  assert.equal(b.motion.allowCling, true)
+  let ev = null
+  let now = t0
+  for (let i = 0; i < 40; i++) {
+    now += 16
+    ev = b.advance(0.016, now, false)
+    if (ev === 'cling') break
+  }
+  assert.equal(ev, 'cling')
+  assert.equal(b.motion.type, 'cling')
+  assert.equal(b.motion.side, 'right')
+
+  const fakeActor = { body: b, life: { prefs: { persona: 'clawd' } } }
+  const pose = windowPose(fakeActor, now + 200)
+  assert.equal(pose.clingSide, 'right')
+
+  // Holds during holdUntil, then slides, then pops off at slideUntil
+  const yBefore = b.b.y
+  b.advance(0.05, now + 1800, false)
+  assert.ok(b.b.y > yBefore, 'should begin sliding down after holdUntil')
+  const pop = b.advance(0.016, now + 2400, false)
+  assert.equal(pop, 'uncling')
+  assert.equal(b.motion.type, 'air')
+  assert.ok(b.motion.vx < 0, 'should kick inward from right wall')
+})
+
+test('high-speed landings distinguish hero landing and splat faceplant', () => {
+  const t = Date.UTC(2026, 5, 1, 14, 0)
+  const c = new Company(catalog, { count: 1, gravity: true, mode: 'free' }, () => area, t)
+  const a = c.actors[0]
+  a.life.reaction = null
+
+  // Hero landing tier (impact ~950)
+  a.body.b.y = a.body.floor - 10
+  a.body.fall(0, 950)
+  a.toss = 'emo_relieved'
+  a.peakImpact = 960
+  for (let i = 1; i <= 40 && a.toss; i++) c.tick(t + i * 16)
+  assert.equal(a.life.reaction.landingFx, 'hero')
+
+  // Splat faceplant tier (impact ~1450)
+  a.body.b.y = a.body.floor - 10
+  a.body.fall(0, 1450)
+  a.toss = 'emo_dizzy'
+  a.peakImpact = 1480
+  for (let i = 41; i <= 120 && a.toss; i++) c.tick(t + i * 16)
+  assert.equal(a.life.reaction.landingFx, 'splat')
+})
+
+test('window sudden stop flings perched pet forward by inertia', () => {
+  const t = Date.UTC(2026, 5, 1, 14, 0)
+  const c = new Company(catalog, { count: 1, gravity: true, mode: 'play', perch: true }, () => area, t)
+  c.tick(t)
+  const a = c.actors[0]
+  a.life.reaction = null
+  const mkLedge = (x) => ({
+    id: 'win1',
+    kind: 'roof',
+    min: x,
+    max: x + 420,
+    y: 300,
+    rect: { id: 'win1', x, y: 300, width: 500, height: 320 },
+  })
+  const l0 = mkLedge(100)
+  a.body.support = l0
+  a.body.b.x = 220
+  a.body.b.y = 300
+  a.perchedAt = t - 2000
+
+  // Frame 1: fast drag at ~650 px/s (below 900 immediate fling, high enough for sudden stop)
+  const l1 = mkLedge(165)
+  a.ledges = [l1]
+  followLedge(c, a, t + 100, t, () => null)
+  assert.equal(a.body.motion, null, 'steady 650 px/s drag keeps pet gripping')
+
+  // Frame 2: abrupt stop (moved only 2px in 100ms)
+  const l2 = mkLedge(167)
+  a.ledges = [l2]
+  followLedge(c, a, t + 200, t + 100, () => null)
+  assert.equal(a.body.motion?.type, 'air', 'abrupt stop should fling pet off by inertia')
+  assert.equal(a.body.motion.panic, true)
+  assert.ok(a.body.motion.vx > 200, 'pet carries forward momentum')
+})
+
+test('real bidirectional Claude PermissionRequest pipe returns allow/deny JSON and respects toggle', async (t) => {
+  const dir = fs.mkdtempSync(fileURLToPath(new URL('./tmp-perm-', import.meta.url)))
+  const settingsPath = path.join(dir, 'settings.json')
+  let allowBubble = true
+  const received = []
+  const link = integration(dir, process.execPath, () => {}, {
+    settingsPath,
+    nodeBin: process.execPath,
+    allowInteractivePermission: () => allowBubble,
+    onPermission: (req) => {
+      received.push(req)
+      setTimeout(() => link.decidePermission(req.id, req.toolName === 'Bash' ? 'allow' : 'deny'), 40)
+    },
+  })
+  t.after(() => {
+    link.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  link.enableGlobal()
+
+  // Verify PermissionRequest is installed as synchronous interactive while others remain async
+  const cfg = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
+  assert.equal(cfg.hooks.PermissionRequest[0].hooks[0].async, false)
+  assert.ok(cfg.hooks.PermissionRequest[0].hooks[0].args.includes('--interactive'))
+  assert.equal(cfg.hooks.PreToolUse[0].hooks[0].async, true)
+
+  const bridgeScript = path.join(root, 'src/bridge.cjs')
+  const runHook = (payload) =>
+    new Promise((resolve, reject) => {
+      const child = execFile(process.execPath, [bridgeScript, link.pipe, '--interactive'], (err, stdout) => {
+        if (err) reject(err)
+        else resolve(stdout.trim())
+      })
+      child.stdin.end(JSON.stringify(payload))
+    })
+
+  // 1. Allow Bash
+  const out1 = await runHook({
+    session_id: 'secret-sess',
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'Bash',
+    tool_input: { command: 'npm test', content: 'DO_NOT_LEAK' },
+    cwd: 'D:\\code\\Clawd\\Komorebi-Clawd',
+  })
+  assert.equal(received[0].toolName, 'Bash')
+  assert.equal(received[0].toolDetail, 'npm test')
+  assert.equal(received[0].folder, 'Komorebi-Clawd')
+  const parsed1 = JSON.parse(out1)
+  assert.equal(parsed1.hookSpecificOutput.decision.behavior, 'allow')
+
+  // 2. Deny Edit
+  const out2 = await runHook({
+    session_id: 'secret-sess',
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'Edit',
+    tool_input: { file_path: 'src/app.mjs', new_string: 'SECRET_BODY' },
+    cwd: 'D:\\code\\Clawd\\Komorebi-Clawd',
+  })
+  const parsed2 = JSON.parse(out2)
+  assert.equal(parsed2.hookSpecificOutput.decision.behavior, 'deny')
+  assert.equal(JSON.stringify(received[1]).includes('SECRET_BODY'), false)
+
+  // 3. Toggle off -> immediately hands back to terminal with empty stdout
+  allowBubble = false
+  const out3 = await runHook({
+    session_id: 'secret-sess',
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'Bash',
+    tool_input: { command: 'echo hi' },
+  })
+  assert.equal(out3, '')
+
+  // Verify projectPermission strips raw content fields
+  const p = bridge.projectPermission({
+    session_id: 'abc',
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'CustomTool',
+    tool_input: { content: 'secret-code', summary: 'safe-summary' },
+  })
+  assert.equal(p.toolDetail, 'safe-summary')
+})
+
+test('CareEngine.dueSchedule handles hourly chimes, quiet hours, and idle-resetting rest reminders', () => {
+  const boot = new Date(2026, 5, 10, 10, 45, 0).getTime()
+  const engine = new CareEngine(null, null, boot)
+  const prefs = { chimeEnabled: true, chimeFrom: 9, chimeTo: 22, restMinutes: 45, quiet: false, focusEnd: 0 }
+
+  // Same hour as boot -> no chime
+  assert.equal(engine.dueSchedule(boot + 60000, 0, prefs, false, 'clawd'), null)
+
+  // Cross into 11:00 -> hourly chime triggers
+  const eleven = new Date(2026, 5, 10, 11, 0, 10).getTime()
+  const c1 = engine.dueSchedule(eleven, 0, prefs, false, 'sneki')
+  assert.equal(c1.scene, 'chime')
+  assert.ok(c1.customText.includes('11:00'))
+
+  // Same hour again -> no duplicate chime
+  assert.equal(engine.dueSchedule(eleven + 30000, 0, prefs, false, 'sneki'), null)
+
+  // Late night 23:00 -> outside 09..22 window -> silent
+  const late = new Date(2026, 5, 10, 23, 0, 10).getTime()
+  assert.equal(engine.dueSchedule(late, 0, prefs, false, 'clawd'), null)
+
+  // Continuous 45 min active usage -> triggers rest reminder
+  const e2 = new CareEngine(null, null, new Date(2026, 5, 10, 14, 10, 0).getTime())
+  const t0 = new Date(2026, 5, 10, 14, 10, 0).getTime()
+  assert.equal(e2.dueSchedule(t0, 0, prefs, false, 'clawd'), null)
+  // Step every minute so rest triggers right at 45 min
+  let rest = null
+  for (let m = 1; m <= 48; m += 1) {
+    const res = e2.dueSchedule(t0 + m * 60000, 5000, prefs, false, 'clawd')
+    if (res?.scene === 'rest') {
+      rest = res
+      break
+    }
+  }
+  assert.ok(rest, 'expected rest reminder at 45 min')
+  assert.ok(rest.customText.includes('45'))
+
+  // Leaving for >= 5 minutes resets active timer
+  const afterBreak = t0 + 47 * 60000
+  assert.equal(e2.dueSchedule(afterBreak, 6 * 60000, prefs, false, 'clawd'), null)
+  assert.equal(e2.activeSince, null)
+})
+
+test('MiniSubagentWindows spawns, drops to floor, switches to working, and dismisses cleanly', () => {
+  const fakeWindows = []
+  const minis = new MiniSubagentWindows(() => {
+    const w = {
+      destroyed: false,
+      visible: true,
+      bounds: null,
+      sent: [],
+      setIgnoreMouseEvents() {},
+      setAlwaysOnTop() {},
+      once(ev, fn) {
+        if (ev === 'ready-to-show') fn()
+      },
+      loadFile: () => Promise.resolve(),
+      showInactive() {
+        this.visible = true
+      },
+      hide() {
+        this.visible = false
+      },
+      isVisible() {
+        return this.visible
+      },
+      isDestroyed() {
+        return this.destroyed
+      },
+      setBounds(b) {
+        this.bounds = b
+      },
+      destroy() {
+        this.destroyed = true
+      },
+      webContents: {
+        send(ch, data) {
+          w.sent.push(data)
+        },
+      },
+    }
+    fakeWindows.push(w)
+    return w
+  }, 'mini.html')
+
+  const anchor = { body: { area, b: { x: 400, y: 580, width: 140, height: 176 } } }
+  assert.equal(minis.spawn('sub-1', anchor, 1000), true)
+  assert.equal(minis.count, 1)
+
+  // Drop to floor
+  for (let i = 1; i <= 90; i++) minis.step(0.03, 1000 + i * 30, false, true)
+  assert.equal(fakeWindows[0].sent.at(-1).working, true)
+
+  // Dismiss hops and destroys
+  minis.dismiss('sub-1', 5000)
+  for (let i = 1; i <= 20; i++) minis.step(0.03, 5000 + i * 30, false, true)
+  assert.equal(minis.count, 0)
+  assert.equal(fakeWindows[0].destroyed, true)
+})

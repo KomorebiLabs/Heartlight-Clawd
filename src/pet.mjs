@@ -8,9 +8,59 @@ const eyes = $('eyes-js')
 const actor = $('actor')
 const stage = poses(actor, $('pose'), $('still'), $('hat'))
 const body = $('body-js')
+const fxLayer = $('fxLayer')
+const CONFETTI_COLORS = ['#f0524f', '#f5c542', '#2fbf71', '#44d62c', '#79c0ff', '#c084fc', '#ff9d8f']
 let press,
   art,
+  lastFxSerial = 0,
   dragging = false
+
+function burstConfetti() {
+  if (!fxLayer) return
+  for (let i = 0; i < 16; i++) {
+    const p = document.createElement('span')
+    p.className = 'fx-confetti'
+    const angle = -Math.PI * (0.15 + Math.random() * 0.7)
+    const dist = 34 + Math.random() * 44
+    p.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length]
+    p.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px')
+    p.style.setProperty('--dy', Math.round(Math.sin(angle) * dist + 28) + 'px')
+    p.style.setProperty('--rot', Math.round((Math.random() - 0.5) * 420) + 'deg')
+    fxLayer.append(p)
+    setTimeout(() => p.remove(), 1400)
+  }
+}
+
+function burstLandingFx(kind) {
+  if (!fxLayer) return
+  actor.classList.remove('hero-land', 'splat-land')
+  void actor.offsetWidth
+  if (kind === 'hero') {
+    actor.classList.add('hero-land')
+    const ring = document.createElement('span')
+    ring.className = 'fx-shock'
+    fxLayer.append(ring)
+    setTimeout(() => ring.remove(), 520)
+    setTimeout(() => actor.classList.remove('hero-land'), 620)
+  } else if (kind === 'splat') {
+    actor.classList.add('splat-land')
+    for (const [dx, dy] of [
+      [-26, -24],
+      [0, -32],
+      [26, -22],
+    ]) {
+      const s = document.createElement('i')
+      s.className = 'fx-star'
+      s.textContent = '★'
+      s.style.setProperty('--dx', dx + 'px')
+      s.style.setProperty('--dy', dy + 'px')
+      fxLayer.append(s)
+      setTimeout(() => s.remove(), 1000)
+    }
+    setTimeout(() => actor.classList.remove('splat-land'), 800)
+  }
+}
+
 window.desk.onState((state) => {
   const { view, prefs, layout } = state
   art = view.hitBox ?? view.art
@@ -30,8 +80,18 @@ window.desk.onState((state) => {
   playCue(state.cue, prefs)
   actor.classList.toggle('squint', !!view.squint)
   actor.classList.toggle('sneki', prefs.persona === 'sneki')
+  actor.classList.toggle('cling-left', view.clingSide === 'left')
+  actor.classList.toggle('cling-right', view.clingSide === 'right')
   $('spark').classList.toggle('sneki', prefs.persona === 'sneki')
   $('hearts').hidden = !view.hearts
+  $('thinkDots').hidden = !state.thinking
+  if (!state.still && !prefs.eco && !prefs.quiet) {
+    if (state.cue === 'done') burstConfetti()
+    if (view.landingFx && view.serial && view.serial !== lastFxSerial) {
+      lastFxSerial = view.serial
+      burstLandingFx(view.landingFx)
+    }
+  }
   const aura = $('aura')
   aura.hidden = !state.signalTone
   aura.className = state.signalTone || ''
