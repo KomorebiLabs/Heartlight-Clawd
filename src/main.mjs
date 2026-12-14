@@ -83,6 +83,7 @@ const decor = new DecorWindows(
   },
 )
 let selected = 0,
+  panelSize = null,
   lastPanel = '',
   lastSample = 0,
   lastLook = 0,
@@ -383,6 +384,7 @@ function frame() {
 }
 function openPanel() {
   if (panel) {
+    if (panel.isMinimized()) panel.restore()
     panel.show()
     panel.focus()
     refresh(true)
@@ -390,8 +392,8 @@ function openPanel() {
   }
   const b = active().body.b,
     area = areaOf(b)
-  const width = Math.min(448, area.width),
-    height = Math.min(626, area.height - 12)
+  const width = Math.min(panelSize?.width || 448, area.width),
+    height = Math.min(panelSize?.height || 626, area.height - 12)
   const pos = panelPosition(
     area,
     b,
@@ -404,12 +406,22 @@ function openPanel() {
     ...options,
     width,
     height,
+    minWidth: 380,
+    minHeight: 520,
+    resizable: true,
+    minimizable: true,
+    maximizable: true,
     ...pos,
     backgroundColor: night ? '#1d1a18' : '#faf7f0',
     title: '木漏日 · Clawd',
   })
   panel.setMenu(null)
   panel.setAlwaysOnTop(company.prefs.top, 'pop-up-menu')
+  panel.on('resized', () => {
+    if (!panel || panel.isDestroyed() || panel.isMaximized()) return
+    const [w, h] = panel.getSize()
+    panelSize = { width: w, height: h }
+  })
   panel.once('ready-to-show', () => {
     panel?.show()
     refresh(true)
@@ -816,6 +828,9 @@ async function action(name, value, source = active()) {
     case 'panel':
       selected = source.id
       openPanel()
+      return
+    case 'minimize':
+      panel?.minimize()
       return
     case 'close':
       panel?.close()

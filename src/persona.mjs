@@ -214,6 +214,92 @@ export function landingLine(prefs, kind = 'soft', random = Math.random) {
   return picked
 }
 
+const SNEKI_SNACKS = {
+  life_toast_pop: {
+    slots: ['snack', 'react', 'coffee'],
+    lines: ['嘶～烤吐司外脆里软，香气扑鼻！', '咔嚓咬一口热吐司，能量拉满！', '烤得焦香刚刚好，嘶呜！'],
+  },
+  life_boba_straw: {
+    slots: ['snack', 'pat', 'celebrate'],
+    lines: ['吨吨吨！珍珠 Q 弹到尾巴都在晃！', '嘶～冰奶茶配写代码，帧率起飞！', '吸溜一口珍珠奶茶，幸福感拉满！'],
+  },
+  life_donut_toss: {
+    slots: ['snack', 'play', 'react'],
+    lines: ['甜甜圈刚好套在尾巴尖上，嘶哈哈！', '嘶呜！咬一口糖霜甜甜圈～', '这圈圈跟我盘起来好像！'],
+  },
+  life_cake_strawberry: {
+    slots: ['pat', 'snack', 'celebrate'],
+    lines: ['嘶～草莓奶油沾到鼻尖啦！', '酸酸甜甜的草莓蛋糕，绿眼发光！', '哇嘶，这一口甜进心坎里了！'],
+  },
+  life_dumpling_steam: {
+    slots: ['snack', 'react', 'pat'],
+    lines: ['嘶呼嘶呼～小心小笼包汤汁烫嘴！', '热腾腾的小笼包，一口一个！', '鲜到尾巴直晃，再来一笼！'],
+  },
+  life_apple_crunch: {
+    slots: ['snack', 'play', 'celebrate'],
+    lines: ['咔嚓！脆甜苹果最健康，Go Green！', '嘶～一口嘎嘣脆，提神醒脑！', '青脆爽口，鳞片都亮了一度！'],
+  },
+  cook_pancake: {
+    slots: ['snack', 'pat', 'coffee'],
+    lines: ['松饼淋满枫糖浆，软乎乎超满足！', '嘶呜～热乎松饼配桌角阳光，绝了！', '香气飘满整个桌面啦！'],
+  },
+  life_sushi_belt: {
+    slots: ['snack', 'celebrate', 'react'],
+    lines: ['嘶！一口炫掉整颗三文鱼寿司！', '回转寿司送到桌边，满分投喂！', '鲜美弹牙，尾巴打节拍！'],
+  },
+}
+
+const SNEKI_FEED_FAVORITE = [
+  '你还记得我最爱这个，嘶～开心到冒心！',
+  '嘶呜！本命点心驾到，尾巴摇成小风扇！',
+  '天哪是我最爱的！今天全绿守护你！',
+]
+
+const SNEKI_FEED_FULL = [
+  '嘶～绿肚皮吃得圆滚滚啦，歇会儿再炫！',
+  '嗝嘶～好满足，盘成一团消化一下！',
+  '能量爆表啦！Chroma 绿灯亮满格！',
+]
+
+const lastFeed = new Map()
+
+function pickFresh(key, list, random) {
+  const prev = lastFeed.get(key)
+  const choices = list.length > 1 && prev ? list.filter((s) => s !== prev) : list
+  const picked = choices[Math.floor(random() * choices.length)] || list[0]
+  lastFeed.set(key, picked)
+  return picked
+}
+
+export function personaFeed(prefs, snack, { favorite = false, full = false, random = Math.random } = {}) {
+  if (!isSneki(prefs)) {
+    return {
+      text: favorite ? '你还记得我爱吃这个！' : '啊呜！谢谢你。',
+      hearts: !!favorite,
+      slot: null,
+    }
+  }
+  if (full) {
+    const slot = pickFresh('sneki:fullSlot', ['pat', 'celebrate', 'shy', 'idle'], random)
+    return { text: pickFresh('sneki:full', SNEKI_FEED_FULL, random), hearts: true, slot }
+  }
+  if (favorite) {
+    const slot = pickFresh('sneki:favSlot', ['pat', 'celebrate', 'snack', 'react'], random)
+    return { text: pickFresh('sneki:fav', SNEKI_FEED_FAVORITE, random), hearts: true, slot }
+  }
+  const entry = SNEKI_SNACKS[snack]
+  if (entry) {
+    const slot = pickFresh('sneki:slot:' + snack, entry.slots, random)
+    const text = pickFresh('sneki:snack:' + snack, entry.lines, random)
+    return { text, hearts: slot === 'pat', slot }
+  }
+  return {
+    text: '嘶呜！能量补满啦，谢谢你。',
+    hearts: false,
+    slot: pickFresh('sneki:slot:any', ['snack', 'react', 'pat'], random),
+  }
+}
+
 export function personaAmbientLine(kind, observer, source, fallbackText) {
   const obsSneki = isSneki(observer.life.prefs)
   const srcSneki = isSneki(source.life.prefs)

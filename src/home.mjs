@@ -30,6 +30,7 @@ const paths = {
   heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5z',
   home: 'M3 10 12 3l9 7v10h-6v-6H9v6H3z',
   menu: 'M4 12h1m6 0h1m6 0h1',
+  minimize: 'M5 12h14',
   close: 'M6 6l12 12M6 18 18 6',
   clock: 'M12 4a9 9 0 1 0 .1 0M12 8v5l3 2M10 1h4',
   send: 'M3 11 21 3l-8 18-2-8zM11 13l10-10',
@@ -447,6 +448,7 @@ $('more').onclick = () => act('menu')
 $('openJournal').append('日记')
 $('openJournal').onclick = () => tab('journal')
 $('returnJournal').onclick = () => tab('home')
+$('minimize').onclick = () => act('minimize')
 $('close').onclick = () => act('close')
 async function askCare(scene) {
   const btn = $('careNow')

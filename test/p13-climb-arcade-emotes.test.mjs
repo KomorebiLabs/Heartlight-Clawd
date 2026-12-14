@@ -9,9 +9,9 @@ import { Company } from '../src/company.mjs'
 import { screenClimb, transit } from '../src/explore.mjs'
 import { windowPose } from '../src/window-motion.mjs'
 import { describe } from '../src/pet-windows.mjs'
-import { landingLine } from '../src/persona.mjs'
+import { landingLine, personaFeed } from '../src/persona.mjs'
 import { createSnakeState, stepSnake } from '../src/arcade.mjs'
-import { gifSlots } from '../src/gif-slots.mjs'
+import { expression, gifSlots } from '../src/gif-slots.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/catalog.json'), 'utf8'))
@@ -155,4 +155,43 @@ test('landingLine provides diverse Clawd & Sneki lines across 5 contexts without
       assert.ok(seen.size >= 4, 'expected diverse landing lines for ' + kind)
     }
   }
+})
+
+test('personaFeed gives Sneki rich per-snack lines, diverse slots, favorite hearts and full egg', () => {
+  const sneki = { persona: 'sneki' }
+  const slots = new Set()
+  const lines = new Set()
+  for (const snack of [
+    'life_toast_pop',
+    'life_boba_straw',
+    'life_donut_toss',
+    'life_cake_strawberry',
+    'life_dumpling_steam',
+    'life_apple_crunch',
+    'cook_pancake',
+    'life_sushi_belt',
+  ]) {
+    const res = personaFeed(sneki, snack, { random: () => 0.3 })
+    assert.ok(res.text.length > 0)
+    assert.ok(res.slot && Object.hasOwn(gifSlots, res.slot))
+    assert.equal(expression({ id: snack, feedSlot: res.slot }), res.slot)
+    slots.add(res.slot)
+    lines.add(res.text)
+  }
+  assert.ok(lines.size === 8)
+  assert.ok(slots.size >= 2)
+  const fav = personaFeed(sneki, 'life_boba_straw', { favorite: true, random: () => 0.2 })
+  assert.equal(fav.hearts, true)
+  const full = personaFeed(sneki, 'life_boba_straw', { full: true, random: () => 0.2 })
+  assert.equal(full.hearts, true)
+  assert.ok(full.slot && Object.hasOwn(gifSlots, full.slot))
+})
+
+test('home panel enables resizing, minimization and exposes minimize button', () => {
+  const html = fs.readFileSync(path.join(root, 'src/home.html'), 'utf8')
+  assert.ok(html.includes('id="minimize"'))
+  const mainJs = fs.readFileSync(path.join(root, 'src/main.mjs'), 'utf8')
+  const openFn = mainJs.slice(mainJs.indexOf('function openPanel()'), mainJs.indexOf('function visible('))
+  assert.ok(openFn.includes('resizable: true'))
+  assert.ok(openFn.includes('minimizable: true'))
 })

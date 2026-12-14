@@ -168,6 +168,7 @@ export function namedSlotGroups(files, counts = {}) {
 export function expression(view) {
   if (view.sidePeek || view.peek) return 'peek'
   if (view.edgeAction) return view.edgeAction
+  if (view.feedSlot && Object.hasOwn(gifSlots, view.feedSlot)) return view.feedSlot
   if (view.hearts || view.squint) return 'pat'
   if (view.music) return 'music'
   const specific = byAction.get(view.id)

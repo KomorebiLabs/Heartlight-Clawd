@@ -127,7 +127,10 @@ main {
   scrollbar-color: var(--line) transparent;
 }
 section {
-  padding: 3px 20px 14px;
+  padding: 4px 20px 16px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
 }
 h1,
 h2,
@@ -352,7 +355,7 @@ body[data-theme='dark'] #gallerySwitch button[data-gwho='sneki'][aria-pressed='t
 }
 #tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 8px;
   min-height: 327px;
   align-content: start;
@@ -441,7 +444,7 @@ canvas {
 }
 #hats {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
   gap: 5px;
   margin: 9px 0;
 }
@@ -605,14 +608,20 @@ input:checked:before {
   margin-top: 7px;
 }
 #friends {
-  margin-top: 8px;
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
 }
 #friends .row {
-  padding: 7px 1px;
-  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf7;
+  gap: 10px;
 }
 #friends b {
-  max-width: 28%;
+  max-width: 30%;
+  flex-shrink: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -621,8 +630,15 @@ input:checked:before {
 #friends span {
   flex: 1;
   min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+#friends button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 #company #habit {
   margin-top: 5px;
@@ -774,7 +790,7 @@ details input {
 }
 #buildTools {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
   gap: 5px;
 }
 #buildTools img {
@@ -1233,4 +1249,50 @@ body[data-lead='sneki'][data-theme='dark'] .pill {
 }
 body[data-lead='sneki'][data-theme='dark'] #activity {
   color: #6df058;
+}
+
+/* Responsive window scaling (narrow 380px ~ wide / maximized) */
+#snakeCanvas,
+#bugBoard {
+  max-width: 460px;
+  margin-inline: auto;
+}
+@media (max-width: 405px) {
+  header {
+    padding: 0 8px 0 12px;
+    gap: 5px;
+  }
+  section {
+    padding: 3px 13px 14px;
+  }
+  nav {
+    padding: 8px 8px 9px;
+  }
+  nav button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 8px 3px;
+  }
+  #friends .row {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+}
+@media (min-width: 580px) {
+  section {
+    padding: 8px 28px 20px;
+  }
+  #actions {
+    gap: 12px;
+  }
+  #modes {
+    gap: 8px;
+  }
+  nav {
+    justify-content: center;
+    gap: 10px;
+  }
+  nav button {
+    max-width: 128px;
+  }
 }

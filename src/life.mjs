@@ -2,7 +2,7 @@ import { Temper, winner } from './temper.mjs'
 import { isNight, quietViews } from './presence.mjs'
 import { Rotation } from './rotation.mjs'
 import { duration, intermission } from './rhythm.mjs'
-import { personaAnswer, personaChat, personaJobText, personaLine, landingLine } from './persona.mjs'
+import { personaAnswer, personaChat, personaFeed, personaJobText, personaLine, landingLine } from './persona.mjs'
 import { pickCareAck } from './care.mjs'
 
 export const hats = {
@@ -262,13 +262,16 @@ export class Life {
           : favorite && !this.mind.m.recent.includes(favorite) && this.random() < 0.35
             ? favorite
             : this.mind.pickAction(snacks, this.random)
-        this.show(
-          snack,
-          snack === favorite
-            ? personaLine(p, 'feedFavorite', '你还记得我爱吃这个！')
-            : personaLine(p, 'feed', '啊呜！谢谢你。'),
-          now,
-        )
+        this.feedStreak = now - (this.lastFeedAt || 0) < 45000 ? (this.feedStreak || 0) + 1 : 1
+        this.lastFeedAt = now
+        const feedback = personaFeed(p, snack, {
+          favorite: snack === favorite,
+          full: this.feedStreak >= 3,
+          random: this.random,
+        })
+        this.show(snack, feedback.text, now)
+        if (feedback.hearts) this.reaction.hearts = true
+        if (feedback.slot) this.reaction.feedSlot = feedback.slot
         this.mind.feed(this.reaction.id)
         break
       }
