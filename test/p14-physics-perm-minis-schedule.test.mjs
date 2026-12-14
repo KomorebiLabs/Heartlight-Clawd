@@ -12,6 +12,7 @@ import { buildHookSpec, installGlobalHooks } from '../src/claude-installer.mjs'
 import { CareEngine } from '../src/care.mjs'
 import { MiniSubagentWindows } from '../src/mini-windows.mjs'
 import { inputLedgeFor, matchesInputMode } from '../src/input-probe.mjs'
+import { windowTrackInterval } from '../src/preferences.mjs'
 import { pointer } from '../src/pointer.mjs'
 import bridge from '../src/bridge.cjs'
 
@@ -344,4 +345,33 @@ test('pets jump onto focused Claude input box, rise when input grows, hop on pro
   pointer(c, { x: cx, y: cy }, t + 3500)
   pointer(c, { x: cx + 2, y: cy + 2 }, t + 3600)
   assert.equal(a0.body.motion?.type, 'walk', 'pet on input box should sidestep a resting cursor above it')
+})
+
+test('60 Hz window tracking locks perched window/input pets 1:1 without false fling', () => {
+  assert.equal(windowTrackInterval({}, true, false, false, false), 140)
+  assert.equal(windowTrackInterval({}, true, true, false, false), 28)
+  assert.equal(windowTrackInterval({}, true, true, true, false), 16)
+  assert.equal(windowTrackInterval({ eco: true }, true, true, true, false), 24)
+
+  const t = new Date(2026, 5, 1, 15, 0).getTime()
+  const c = new Company(catalog, { count: 1, gravity: true, roam: true, mode: 'play', inputPerch: 'claude' }, () => area, t)
+  c.tick(t)
+  const a = c.actors[0]
+  a.life.reaction = null
+
+  // Place host window and input box, land pet on input box
+  c.surface({ id: 'w1', x: 200, y: 120, width: 800, height: 600, maximized: false }, t + 16)
+  c.setInputRect({ x: 300, y: 620, width: 640, height: 60, app: 'claude', winId: 'w1' }, t + 16)
+  a.body.support = a.inputLedge
+  a.body.b.x = a.inputLedge.max
+  a.body.b.y = a.inputLedge.y
+  a.perchedAt = t
+
+  const startX = a.body.b.x
+  // Drag host window smoothly at 60 Hz (8 px / 16 ms = 500 px/s, below 900 fling threshold)
+  for (let i = 1; i <= 10; i++) {
+    c.surface({ id: 'w1', x: 200 + i * 8, y: 120, width: 800, height: 600, maximized: false }, t + 16 + i * 16)
+  }
+  assert.equal(a.body.support?.kind, 'input', 'pet remains locked to input box during 60 Hz drag')
+  assert.equal(a.body.b.x - startX, 80, 'pet tracks host window 1:1 with zero lag')
 })

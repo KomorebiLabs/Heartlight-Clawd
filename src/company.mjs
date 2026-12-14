@@ -605,7 +605,8 @@ export class Company {
   surface(rect, now, others = [], status, scannedAt = now) {
     const previousSample = this.surfaceAt ?? now
     const previousScan = this.scannedAt ?? previousSample
-    const previousWindow = this.rect?.id
+    const prevRect = this.rect
+    const previousWindow = prevRect?.id
     this.surfaceAt = now
     this.scannedAt = scannedAt
     this.rect = rect
@@ -613,6 +614,31 @@ export class Company {
     if (sample !== this.sample) {
       this.sample = sample
       this.stable = now
+    }
+    // Keep any input-box perch locked 1:1 with its host window during 60 Hz drags
+    // instead of waiting for the next UIA poll.
+    if (
+      rect &&
+      prevRect &&
+      rect.id === previousWindow &&
+      this.inputRect &&
+      this.inputRect.winId === rect.id &&
+      rect.width === prevRect.width &&
+      rect.height === prevRect.height
+    ) {
+      const dx = rect.x - prevRect.x
+      const dy = rect.y - prevRect.y
+      if (dx || dy) {
+        this.inputRect = { ...this.inputRect, x: this.inputRect.x + dx, y: this.inputRect.y + dy }
+        this.inputKey = [
+          this.inputRect.winId,
+          this.inputRect.app,
+          this.inputRect.x,
+          this.inputRect.y,
+          this.inputRect.width,
+          this.inputRect.height,
+        ].join(',')
+      }
     }
     const windows = rect ? [rect, ...others.filter((o) => o.id !== rect.id)] : others
     const key = JSON.stringify(windows)
@@ -622,7 +648,10 @@ export class Company {
     for (const a of this.actors) {
       this.updateLedges(a)
       // A cached background window can be much older than the foreground sample.
-      const sampled = a.body.support?.id === previousWindow ? previousSample : previousScan
+      const sampled =
+        a.body.support?.id === previousWindow || a.body.support?.kind === 'input'
+          ? previousSample
+          : previousScan
       followLedge(this, a, now, sampled, status)
     }
     if (!rect) this.offered = null

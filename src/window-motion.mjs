@@ -53,11 +53,11 @@ export function followLedge(team, a, now, previousSample, status) {
     }
   }
   if (!next || next.kind !== old.kind) return body.follow(next)
-  // Measure translation over the actual sample interval, not the animation frame.
-  // Do not interpret a resized or newly obscured edge as a throw.
+  // Measure translation over a smoothed window at 60 Hz so fast tracking stays tight
+  // without single-frame jitter turning normal drags into false flings.
   const dx = next.min - old.min,
     dy = next.y - old.y
-  const dt = Math.max(0.1, (now - Math.max(previousSample, a.perchedAt ?? previousSample)) / 1000)
+  const rawDt = Math.max(0.014, (now - Math.max(previousSample, a.perchedAt ?? previousSample)) / 1000)
   const translated =
     Math.abs(next.max - old.max - dx) < 2 &&
     old.rect &&
@@ -65,8 +65,31 @@ export function followLedge(team, a, now, previousSample, status) {
     next.rect.height === old.rect.height &&
     Math.abs(next.rect.x - old.rect.x - dx) < 2 &&
     Math.abs(next.rect.y - old.rect.y - dy) < 2
-  const vx = translated ? dx / dt : 0
-  const vy = translated ? dy / dt : 0
+  let vx = 0,
+    vy = 0
+  if (translated) {
+    if (rawDt >= 0.085) {
+      vx = dx / rawDt
+      vy = dy / rawDt
+      a.winTrack = [{ x: next.min, y: next.y, t: now }]
+    } else {
+      const track = (a.winTrack && a.winTrackId === old.id ? a.winTrack : []).filter((p) => now - p.t <= 110)
+      if (!track.length) track.push({ x: old.min, y: old.y, t: Math.max(previousSample, a.perchedAt ?? previousSample) })
+      track.push({ x: next.min, y: next.y, t: now })
+      a.winTrack = track
+      a.winTrackId = old.id
+      const span = (now - track[0].t) / 1000
+      if (span >= 0.045) {
+        vx = (next.min - track[0].x) / span
+        vy = (next.y - track[0].y) / span
+      } else {
+        vx = dx / Math.max(0.06, rawDt)
+        vy = dy / Math.max(0.06, rawDt)
+      }
+    }
+  } else {
+    a.winTrack = null
+  }
   const speed = translated ? Math.hypot(vx, vy) : 0
   const prev = a.winVel && a.winVel.id === old.id && now - a.winVel.at < 450 ? a.winVel : null
   const prevSpeed = prev ? Math.hypot(prev.vx, prev.vy) : 0
@@ -78,6 +101,7 @@ export function followLedge(team, a, now, previousSample, status) {
     Math.hypot(vx - prev.vx, vy - prev.vy) > 460
   if (suddenStop) {
     a.winVel = null
+    a.winTrack = null
     body.fall(clamp(prev.vx * 0.65, -760, 760), clamp(prev.vy * 0.45 - 190, -540, 260))
     if (body.motion) {
       body.motion.panic = true
@@ -88,7 +112,8 @@ export function followLedge(team, a, now, previousSample, status) {
   }
   if (speed > 900) {
     a.winVel = null
-    body.fall(clamp((dx * 0.4) / dt, -650, 650), clamp((dy * 0.3) / dt - 150, -500, 360))
+    a.winTrack = null
+    body.fall(clamp(vx * 0.4, -650, 650), clamp(vy * 0.3 - 150, -500, 360))
     if (body.motion) {
       body.motion.panic = true
       body.motion.allowCling = true
@@ -101,7 +126,7 @@ export function followLedge(team, a, now, previousSample, status) {
   if (speed > 230) {
     if (body.motion?.type === 'walk') body.motion = null
     a.gripUntil = now + 520
-    a.lean = -Math.sign(dx)
+    a.lean = -Math.sign(dx || vx)
   }
 }
 

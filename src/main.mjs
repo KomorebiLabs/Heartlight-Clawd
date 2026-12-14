@@ -10,6 +10,7 @@ import {
   delays,
   effectiveEco,
   sampleInterval,
+  windowTrackInterval,
   scanInterval,
   cursorInterval,
 } from './preferences.mjs'
@@ -137,7 +138,11 @@ const minis = new MiniSubagentWindows(
   (opts) => new BrowserWindow({ ...options, ...opts }),
   path.join(src, 'mini.html'),
 )
-let lastMiniStep = Date.now()
+let lastMiniStep = Date.now(),
+  windowMovingUntil = 0
+
+const hasWindowPerch = () =>
+  !!company?.actors.some((a) => ['roof', 'sill', 'input'].includes(a.body.support?.kind))
 
 function refresh(force = false, readyActor) {
   const now = Date.now()
@@ -150,20 +155,41 @@ function refresh(force = false, readyActor) {
     company.presence.sample(now, powerMonitor.getSystemIdleTime(), p.awayAfter)
   }
   const eco = effectiveEco(p, onBattery)
-  const follow = p.perch && p.gravity && !company.presence.parked && !p.paused
+  const follow = (p.perch || p.inputPerch !== 'off') && p.gravity && !company.presence.parked && !p.paused
+  const perchedOnWindow = hasWindowPerch()
+  const trackGap = follow
+    ? windowTrackInterval(p, follow, perchedOnWindow, now < windowMovingUntil, onBattery)
+    : 600
   if (
     !manualHidden &&
     p.mode !== 'present' &&
     readWindow &&
     (follow || p.fullQuiet) &&
-    now - lastSample >= (follow ? (eco ? 340 : 140) : 600)
+    now - lastSample >= trackGap
   ) {
     lastSample = now
+    const prevRect = company.rect
     const rect = readWindow()
+    if (
+      rect &&
+      prevRect &&
+      rect.id === prevRect.id &&
+      (rect.x !== prevRect.x ||
+        rect.y !== prevRect.y ||
+        rect.width !== prevRect.width ||
+        rect.height !== prevRect.height)
+    ) {
+      windowMovingUntil = now + 480
+    }
     company.fullscreen =
       !!rect && p.fullQuiet && coversDisplay(rect, screen.getDisplayMatching(rect).bounds)
     if (!company.fullscreen) company.revealUntilExit = false
-    const multi = follow && !company.presence.calm && (p.explore || company.presence.state === 'play')
+    const multi =
+      follow &&
+      p.perch &&
+      now >= windowMovingUntil &&
+      !company.presence.calm &&
+      (p.explore || company.presence.state === 'play')
     if (multi && (rect?.id !== company.rect?.id || now - lastScan >= scanInterval(p, onBattery))) {
       lastScan = now
       try {
@@ -175,7 +201,7 @@ function refresh(force = false, readyActor) {
       }
     }
     company.surface(
-      follow ? rect : null,
+      follow && p.perch ? rect : follow && rect ? rect : null,
       now,
       multi ? otherRects : [],
       multi ? readWindow.status : undefined,
@@ -187,8 +213,14 @@ function refresh(force = false, readyActor) {
       manualHidden || p.mode === 'present' || company.presence.parked || p.paused || !p.gravity
         ? 'off'
         : p.inputPerch || 'claude'
-    const inputRect = inputProbe.poll(now, mode, eco ? 600 : 320)
-    company.setInputRect(inputRect, now)
+    // While actively dragging the host window, surface() translates inputRect 1:1 at 60 Hz;
+    // skip stale UIA overwrite until the drag settles to prevent rubber-banding.
+    const lockedToMovingWin =
+      now < windowMovingUntil && company.inputRect && company.rect && company.inputRect.winId === company.rect.id
+    if (!lockedToMovingWin) {
+      const inputRect = inputProbe.poll(now, mode, eco ? 600 : 320)
+      company.setInputRect(inputRect, now)
+    }
   }
   company.tick(now, manualHidden)
   const hide = manualHidden || company.presence.state === 'present'
@@ -383,14 +415,16 @@ function frame() {
     !p.paused &&
     (company.social.relay ||
       minis.active ||
+      now < windowMovingUntil ||
       company.actors.some((a) =>
         a.body.motion?.type === 'visit' ? movingVisit(a.body.motion, now) : a.body.motion || a.hugUntil,
       ))
   const miniDt = Math.min(0.05, Math.max(0.008, (now - lastMiniStep) / 1000))
   lastMiniStep = now
   if (minis.active) minis.step(miniDt, now, pets.hidden || company.presence.state === 'present', p.top)
-  const follow = readWindow && p.perch && p.gravity && !company.presence.parked && !p.paused
-  const interval = sampleInterval(p, follow, onBattery)
+  const follow = readWindow && (p.perch || p.inputPerch !== 'off') && p.gravity && !company.presence.parked && !p.paused
+  const perchedOnWindow = hasWindowPerch()
+  const interval = windowTrackInterval(p, follow, perchedOnWindow, now < windowMovingUntil, onBattery)
   // Keep hit testing responsive without running the whole world on every poll.
   if (moving() || pets.hidden || now - lastTick >= interval) refresh()
   else trackCursor(now, false)
@@ -413,7 +447,11 @@ function frame() {
     if (dueCare) triggerCare(dueCare).catch(() => {})
   }
   const still = now - company.cursorSince > 1200 && !company.actors.some((a) => a.drag)
-  frameTimer = setTimeout(frame, delays(p, moving(), pets.hidden, still, onBattery))
+  const nextDelay = Math.min(
+    delays(p, moving(), pets.hidden, still, onBattery),
+    !pets.hidden && !p.paused && follow && (perchedOnWindow || now < windowMovingUntil) ? interval : Infinity,
+  )
+  frameTimer = setTimeout(frame, nextDelay)
 }
 function openPanel() {
   if (panel) {

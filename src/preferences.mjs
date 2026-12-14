@@ -107,6 +107,12 @@ export function sampleInterval(p, follow, onBattery = false) {
   const eco = effectiveEco(p, onBattery)
   return follow ? (eco ? 340 : 140) : eco ? 650 : 400
 }
+export function windowTrackInterval(p, follow, perchedOnWindow, windowMoving, onBattery = false) {
+  const eco = effectiveEco(p, onBattery)
+  if (windowMoving) return eco ? 24 : 16
+  if (perchedOnWindow) return eco ? 60 : 28
+  return sampleInterval(p, follow, onBattery)
+}
 export function scanInterval(p, onBattery = false) {
   return effectiveEco(p, onBattery) ? 2400 : 900
 }
