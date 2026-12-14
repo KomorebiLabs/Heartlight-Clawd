@@ -28,6 +28,7 @@ window.desk.onState((state) => {
   actor.style.translate = '0 ' + -(view.lift || 0) + 'px'
   soundtrack(view, prefs)
   actor.classList.toggle('squint', !!view.squint)
+  actor.classList.toggle('sneki', prefs.persona === 'sneki')
   $('hearts').hidden = !view.hearts
   stage.show(state)
 })

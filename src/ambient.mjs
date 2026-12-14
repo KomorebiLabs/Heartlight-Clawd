@@ -1,5 +1,6 @@
 // Lightweight ambient awareness bus for emergent multi-pet micro-reactions.
 // Pure rule-based, zero timers, zero LLM calls, strictly subordinate to focus/calm/stories.
+import { personaAmbientLine } from './persona.mjs'
 
 const GLOBAL_COOLDOWN = 16000
 const KIND_COOLDOWN = 35000
@@ -135,7 +136,8 @@ export class Ambient {
       for (const observer of candidates) {
         const reaction = chooseReaction(kind, observer, source, friends)
         if (!reaction) continue
-        const [id, text, ms] = reaction
+        const [id, baseText, ms] = reaction
+        const text = personaAmbientLine(kind, observer, source, baseText)
         observer.life.show(id, text, now, ms)
         observer.life.reaction.ambient = true
         observer.view = observer.life.reaction

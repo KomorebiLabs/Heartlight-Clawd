@@ -528,9 +528,12 @@ async function applyGifPack({ member, packId, add }) {
   }
   const target = add ? active() : actor
   target.life.prefs.gifSet = loaded.gifSet
+  target.life.prefs.gifFlip = loaded.gifFlip
+  target.life.prefs.persona = loaded.persona
   target.life.prefs.gait = loaded.gait
   target.life.prefs.gifScale = loaded.gifScale
-  if (add && loaded.name) target.life.prefs.name = loaded.name
+  const defaultNames = new Set(['Clawd', '栗子', '团子', '可可', '布丁'])
+  if (loaded.name && (add || defaultNames.has(target.life.prefs.name))) target.life.prefs.name = loaded.name
   refresh(true)
   later()
   return (
@@ -577,8 +580,11 @@ async function changeGif({ member, slot, bytes, add, fill, append, index }) {
     if (!keys.length) return '请保留一张日常动图。'
     prefs.gifSet = { ...prefs.gifSet, [slot]: keys.length === 1 ? keys[0] : keys }
   } else if (key) prefs.gifSet = { ...prefs.gifSet, [slot]: key }
-  else if (slot === 'idle') delete prefs.gifSet
-  else {
+  else if (slot === 'idle') {
+    delete prefs.gifSet
+    delete prefs.gifFlip
+    delete prefs.persona
+  } else {
     prefs.gifSet = { ...prefs.gifSet }
     delete prefs.gifSet[slot]
   }

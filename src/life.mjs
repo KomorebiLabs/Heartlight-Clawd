@@ -2,6 +2,7 @@ import { Temper, winner } from './temper.mjs'
 import { isNight, quietViews } from './presence.mjs'
 import { Rotation } from './rotation.mjs'
 import { duration, intermission } from './rhythm.mjs'
+import { personaAnswer, personaChat, personaJobText, personaLine } from './persona.mjs'
 
 export const hats = {
   '': '不戴帽子',
@@ -172,7 +173,8 @@ export class Life {
   event(session, state, now) {
     if (state === 'end') return this.sessions.delete(session)
     if (!jobs[state]) return
-    const [rank, id, text, duration = 180000] = jobs[state]
+    const [rank, id, rawText, duration = 180000] = jobs[state]
+    const text = personaJobText(this.prefs, state, rawText)
     this.sessions.set(session, { rank, id, text, until: now + duration, at: now })
     this.routine = null
   }
@@ -210,7 +212,7 @@ export class Life {
         this.lastTap = now
         const zone = Object.hasOwn(pats, value) ? value : 'head'
         const context = tapContext[this.items.get(this.routine?.id)?.group]
-        if (waking) this.show('wake', '唔…我醒啦。', now, 3500)
+        if (waking) this.show('wake', personaLine(p, 'wakeTap', '唔…我醒啦。'), now, 3500)
         else if (this.taps >= 4) this.show('dizzy', '等等，星星在转…', now, 4000)
         else if (this.taps === 3) this.show('emo_shock_jump', '哇！', now, 3000)
         else if (this.taps === 2) this.show('emo_ticklish', '哈哈，好痒！', now, 3200)
@@ -223,7 +225,7 @@ export class Life {
               : this.mind.pickAction(contextual ? context : pats[zone], this.random)
           this.show(
             id,
-            contextual ? '一起呀！' : this.pick(answers[zone]),
+            contextual ? '一起呀！' : personaAnswer(p, zone, (l) => this.pick(l), this.pick(answers[zone])),
             now,
             Math.max(this.items.get(id).ms, 3500),
           )
@@ -231,7 +233,7 @@ export class Life {
         break
       }
       case 'stroke':
-        this.show('emo_lovestruck', '再摸一会儿嘛。', now, 4500)
+        this.show('emo_lovestruck', personaLine(p, 'stroke', '再摸一会儿嘛。'), now, 4500)
         this.reaction.hearts = true
         break
       case 'feed': {
@@ -241,16 +243,22 @@ export class Life {
           : favorite && !this.mind.m.recent.includes(favorite) && this.random() < 0.35
             ? favorite
             : this.mind.pickAction(snacks, this.random)
-        this.show(snack, snack === favorite ? '你还记得我爱吃这个！' : '啊呜！谢谢你。', now)
+        this.show(
+          snack,
+          snack === favorite
+            ? personaLine(p, 'feedFavorite', '你还记得我爱吃这个！')
+            : personaLine(p, 'feed', '啊呜！谢谢你。'),
+          now,
+        )
         this.mind.feed(this.reaction.id)
         break
       }
       case 'music':
-        this.show(this.mind.pickAction(music, this.random), '♪ 来一首！', now, 16500)
+        this.show(this.mind.pickAction(music, this.random), personaLine(p, 'music', '♪ 来一首！'), now, 16500)
         this.reaction.music = true
         break
       case 'chat': {
-        const [id, text] = reply(value, (choices) => this.pick(choices))
+        const [id, text] = personaChat(p, value) || reply(value, (choices) => this.pick(choices))
         this.show(id, text, now, 9000)
         return text
       }
@@ -265,8 +273,8 @@ export class Life {
       case 'nap':
         p.nap = !waking
         if (p.nap) this.mind.learn('lazy')
-        if (p.nap) this.show('yawn', '先打个盹…', now, 3200)
-        else this.show('wake', '睡得好香～', now, 3500)
+        if (p.nap) this.show('yawn', personaLine(p, 'nap', '先打个盹…'), now, 3200)
+        else this.show('wake', personaLine(p, 'wakeNap', '睡得好香～'), now, 3500)
         break
       case 'focus':
         p.focusEnd = value ? now + value * 60000 : 0
@@ -281,7 +289,7 @@ export class Life {
         this.show('idle', '这顶怎么样？', now, 8000)
         break
       case 'land':
-        this.show('idle', '着陆！', now, 2600)
+        this.show('idle', personaLine(p, 'land', '着陆！'), now, 2600)
         break
       case 'win':
         this.show('sea_party_popper', '新纪录！', now)
@@ -323,10 +331,10 @@ export class Life {
       !p.focusEnd &&
       !(this.reaction?.until > now)
     ) {
-      this.show('stretch_tall', '早安，伸个懒腰～', now, 3400)
+      this.show('stretch_tall', personaLine(p, 'wakeMorning', '早安，伸个懒腰～'), now, 3400)
     }
     this.settleStory(now)
-    if (dragging) return { id: 'drag', text: '飞起来啦！' }
+    if (dragging) return { id: 'drag', text: personaLine(p, 'drag', '飞起来啦！') }
     if (this.reaction?.until > now) return this.reaction
     if (!p.nap && job) return job
     if (p.nap) return quietViews.life_bed_sleep

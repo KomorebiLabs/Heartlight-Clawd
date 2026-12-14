@@ -173,16 +173,18 @@ export class PetWindows {
       win.setIgnoreMouseEvents(p.pass)
     }
     const quiet = p.quiet || parked || (p.activityLevel === 1 && !a.view.serial)
-    const { hat, dark, gifScale, gait } = a.life.prefs
+    const { hat, dark, gifScale, gait, persona, gifFlip } = a.life.prefs
     const gifSet = a.life.prefs.gifSet
     const perched = !!gifSet && !!a.body.support
     force ||=
       entry.gifSet !== gifSet ||
       entry.perched !== perched ||
       entry.gifScale !== gifScale ||
-      entry.gait !== gait
+      entry.gait !== gait ||
+      entry.persona !== persona
     entry.gifScale = gifScale
     entry.gait = gait
+    entry.persona = persona
     entry.perched = perched
     entry.gifSet = gifSet
     force ||=
@@ -205,9 +207,9 @@ export class PetWindows {
       entry.last = { x: left, y: top, width, height }
       win.setBounds(entry.last)
     }
-    // Only the text-free walking sprite has a facing. Never mirror a GIF
-    // with lettering, a device, or an asymmetric prop.
-    const walking = !gifSet && a.view.id === 'roam'
+    // Only text-free walking sprites (or explicitly text-free custom art) have a facing.
+    // Never mirror a GIF with lettering, a device, or an asymmetric prop.
+    const walking = a.view.id === 'roam' && (!gifSet || (Array.isArray(gifFlip) && gifFlip.length > 0))
     const m = a.body.motion
     const direction = walking ? Math.sign(m?.type === 'walk' ? m.x - x : left - (last?.x ?? left)) : 0
     const facing = walking ? direction || entry.facing || 1 : 1
@@ -240,7 +242,10 @@ export class PetWindows {
       view.art = art
       view.hitBox = entry.hitBox
       if (!custom.ink) view.measure = custom.key
-      if (view.id === 'roam') view.gait = gait
+      if (view.id === 'roam') {
+        view.gait = gait
+        if (Array.isArray(gifFlip) && gifFlip.includes(custom.key)) view.canFlip = true
+      }
     }
     const bubble = !!a.view.text && !quiet && layout.top >= 60
     const resized = old?.width !== art?.width || old?.height !== art?.height || old?.top !== art?.top
@@ -268,7 +273,7 @@ export class PetWindows {
       launch,
       still,
       member: a.id,
-      prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco },
+      prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco, persona },
       view,
     })
   }

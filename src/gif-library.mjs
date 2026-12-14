@@ -118,6 +118,8 @@ export class GifLibrary {
   }
   async importPack(pack) {
     const gifSet = {}
+    const flipSet = new Set(Array.isArray(pack.flipFiles) ? pack.flipFiles : [])
+    const gifFlip = []
     let imported = 0
     for (const [slot, list] of Object.entries(pack.slots || {})) {
       if (!Object.hasOwn(gifSlots, slot)) continue
@@ -130,6 +132,7 @@ export class GifLibrary {
         try {
           const bytes = await readFile(filePath)
           const key = await this.store(slot, bytes)
+          if (flipSet.has(name) && !gifFlip.includes(key)) gifFlip.push(key)
           if (!keys.includes(key)) {
             keys.push(key)
             imported++
@@ -143,6 +146,8 @@ export class GifLibrary {
     if (!gifSet.idle) throw Error('素材包缺少日常（idle）动图。')
     return {
       gifSet,
+      gifFlip,
+      persona: typeof pack.persona === 'string' && pack.persona.trim() ? pack.persona.trim() : null,
       name: typeof pack.name === 'string' && pack.name.trim() ? pack.name.trim().slice(0, 16) : null,
       gait: Object.hasOwn(gaits, pack.gait) ? pack.gait : 'smooth',
       gifScale:
@@ -174,12 +179,14 @@ export function scanPartnerPacks(baseDir) {
       packs.push({
         id: String(parsed.id || entry.name),
         name: String(parsed.name || entry.name).slice(0, 16),
+        persona: typeof parsed.persona === 'string' ? parsed.persona.trim() : null,
         label: String(parsed.label || parsed.name || entry.name),
         gait: Object.hasOwn(gaits, parsed.gait) ? parsed.gait : 'smooth',
         gifScale:
           Number.isInteger(parsed.gifScale) && parsed.gifScale >= 50 && parsed.gifScale <= 100
             ? parsed.gifScale
             : 100,
+        flipFiles: Array.isArray(parsed.flipFiles) ? parsed.flipFiles : [],
         slots: parsed.slots,
         slotCount,
         dir,

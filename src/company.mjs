@@ -4,6 +4,7 @@ import { exposed, explore, transit, collide } from './explore.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
+import { personaJobText } from './persona.mjs'
 import { Presence, quietViews } from './presence.mjs'
 import { Life, menu } from './life.mjs'
 import { Journal, localDay } from './journal.mjs'
@@ -33,6 +34,8 @@ const personal = [
   'trait',
   'memory',
   'gifSet',
+  'gifFlip',
+  'persona',
   'gifScale',
   'gait',
 ]
@@ -314,7 +317,7 @@ export class Company {
       if (helper) {
         helper.life.event(subKey, 'end', now)
         if (!helper.life.sessions.size && !helper.life.prefs.nap)
-          helper.life.show('code_lgtm', '查完啦！', now, 4200)
+          helper.life.show('code_lgtm', personaJobText(helper.life.prefs, 'subdone', '查完啦！'), now, 4200)
       }
       const owner = this.actors.find((a) => a.life.sessions.has(session))
       if (owner) owner.life.event(session, 'think', now)
@@ -326,7 +329,7 @@ export class Company {
         existing.life.event(session, 'end', now)
         this.sessionStart.delete(session)
         if (!existing.life.sessions.size && !existing.life.prefs.nap && !this.prefs.focusEnd)
-          existing.life.show('code_bye', '收工，拜拜～', now, 4500)
+          existing.life.show('code_bye', personaJobText(existing.life.prefs, 'bye', '收工，拜拜～'), now, 4500)
         return existing
       }
       existing.life.event(session, state, now)
