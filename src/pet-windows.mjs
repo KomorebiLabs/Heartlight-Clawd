@@ -169,7 +169,16 @@ export class PetWindows {
     for (const { win, ready } of this.entries.values()) if (ready) show ? win.showInactive() : win.hide()
   }
   top(on) {
-    for (const { win } of this.entries.values()) win.setAlwaysOnTop(on, 'floating')
+    for (const { win } of this.entries.values()) {
+      if (!win.isDestroyed()) win.setAlwaysOnTop(on, 'floating', on ? 1 : 0)
+    }
+  }
+  raise(on) {
+    for (const { win, ready } of this.entries.values()) {
+      if (!ready || win.isDestroyed()) continue
+      if (on) win.setAlwaysOnTop(true, 'floating', 1)
+      else win.moveTop?.()
+    }
   }
   render(a, p, force, parked, calm = parked, nightTheme = false) {
     const entry = this.entries.get(a)

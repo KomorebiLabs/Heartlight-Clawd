@@ -71,6 +71,14 @@ function monitors() {
 const decor = new DecorWindows(
   (opts) => new BrowserWindow({ ...options, ...opts }),
   path.join(src, 'decor.html'),
+  () => {
+    if (!company || pets.hidden) return
+    pets.raise(company.prefs.top)
+    if (toy.win && !toy.win.isDestroyed()) {
+      if (company.prefs.top) toy.win.setAlwaysOnTop(true, 'pop-up-menu', 2)
+      else toy.win.moveTop()
+    }
+  },
 )
 let selected = 0,
   lastPanel = '',

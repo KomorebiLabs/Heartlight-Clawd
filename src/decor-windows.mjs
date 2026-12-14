@@ -4,9 +4,10 @@ import { swingStart } from './visits.mjs'
 // One non-interactive layer per decorated display, cropped to the union of objects.
 export class DecorWindows {
   layers = new Map()
-  constructor(create, path) {
+  constructor(create, path, onRaise = null) {
     this.create = create
     this.path = path
+    this.onRaise = onRaise
   }
   render(displays, p, hidden, actors) {
     const keep = new Set()
@@ -49,6 +50,7 @@ export class DecorWindows {
           layer.ready = true
           win.webContents.send('state', layer.payload)
           win.showInactive()
+          this.onRaise?.()
         })
         win.loadFile(this.path).catch((e) => {
           if (!win.isDestroyed()) console.error(e)
@@ -57,7 +59,11 @@ export class DecorWindows {
       layer.payload = payload
       layer.key = key
       layer.win.setBounds(bounds)
-      layer.win.setAlwaysOnTop(p.top, 'normal')
+      if (layer.top !== p.top) {
+        layer.top = p.top
+        layer.win.setAlwaysOnTop(p.top, 'normal')
+        this.onRaise?.()
+      }
       if (layer.ready) layer.win.webContents.send('state', payload)
     }
     for (const [id, l] of this.layers)

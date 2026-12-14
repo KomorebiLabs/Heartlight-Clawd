@@ -13,116 +13,155 @@ const loop = (t, dur, phase = 0) => {
 }
 
 const S = {
-  outline: '#162417',
-  body: '#44d62c',
-  hi: '#7df564',
-  shade: '#268c1a',
-  belly: '#b8f48c',
-  eye: '#101412',
-  white: '#ffffff',
-  tongue: '#ff5d78',
-  glass: '#181c22',
+  o: '#16181a', // crisp charcoal outline
+  b: '#323538', // matte charcoal body (authentic Sneki Snek!)
+  h: '#464a4f', // subtle top-head highlight
+  d: '#232528', // belly shadow
+  g: '#32d923', // Razer green iris, belly stripes & tongue
+  l: '#6bf25a', // bright leaf / eye highlight tint
+  k: '#0d0f10', // pupil
+  w: '#ffffff', // big cute eye shine
 }
 
 function groundShadow(x, w) {
-  return `<ellipse cx="${n((x + w / 2) * U)}" cy="${n((G + 0.8) * U)}" rx="${n((w / 2 + 0.6) * U)}" ry="${n(1.1 * U)}" fill="#000000" opacity="0.2"/>`
+  return `<ellipse cx="${n((x + w / 2) * U)}" cy="${n((G + 0.8) * U)}" rx="${n((w / 2 + 0.4) * U)}" ry="${n(1.05 * U)}" fill="#000000" opacity="0.22"/>`
 }
 
-// Crisp pixel-art Sneki Snek laid out on the exact same U = 2.5 unit grid as Clawd.
+// Render an ASCII pixel matrix with crisp half-step pixel precision (cell = 0.72 * U)
+// so round silhouettes, big shiny green eyes and belly stripes read unmistakably cute.
+function drawMatrix(grid, x, bottomY, cell = 0.72, flip = false) {
+  const rows = grid.length
+  const cols = grid[0].length
+  const topY = bottomY - rows * cell
+  const out = []
+  for (let r = 0; r < rows; r++) {
+    const line = grid[r]
+    let c = 0
+    while (c < cols) {
+      const ch = line[c]
+      let end = c + 1
+      while (end < cols && line[end] === ch) end++
+      const fill = S[ch]
+      if (fill) {
+        const px = flip ? x + (cols - end) * cell : x + c * cell
+        out.push(R(px, topY + r * cell, (end - c) * cell + 0.04, cell + 0.04, fill))
+      }
+      c = end
+    }
+  }
+  return out.join('')
+}
+
+// Authentic Razer Sneki Snek (facing right toward Clawd):
+// matte charcoal round head & coiled tail, big shiny Razer-green eyes, striped green belly.
+const SNEKI_BASE = [
+  '.....oooooo.....',
+  '...oohhhhhhoo...',
+  '..ohbbbbbbbbho..',
+  '.obbbbbbboobbo..',
+  '.obboobbowkkbo..',
+  '.obowkbowkkgbo..',
+  '.oboggboggkkbo..',
+  '..obbggbbggbo...',
+  '...oobbbbbboo...',
+  '.oo..obgggo.....',
+  'obo.oobbbbo.....',
+  '.obobbbgggo.....',
+  '..obbbbbbbbo....',
+  '..obbbbgggo.....',
+  '...obbbbbbo.....',
+  '....oooooo......',
+]
+
+// Playful green forked tongue flicking out from the mouth corner
+const SNEKI_TONGUE = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '.............gg.',
+  '..............g.',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]
+
+// Curled up sleeping spiral (matte charcoal + cozy green belly peek + closed eyes)
+const SNEKI_SLEEP = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '......ooooo.....',
+  '....oohhhhhoo...',
+  '..oobbbbbbbbbo..',
+  '.obbbobobbbobbo.',
+  '.obbbbggbbbbbbbo',
+  'obbbbbbbbbbggbbo',
+  'obbbggbbbbbbbbbo',
+  '.obbbbbbbbbbbbo.',
+  '..oooooooooooo..',
+]
+
+// Crisp authentic pixel-art Sneki Snek matching Clawd's scale and outline aesthetic.
 function snekiSprite(x, mode, t) {
-  const y = G - 9
-  const out = [groundShadow(x, 11)]
-  const body = []
+  const bottom = G + 0.9
+  const out = [groundShadow(x + 0.4, 10.6)]
 
   if (mode === 'sleep') {
-    // Curled-up green spiral napping beside the bench
-    body.push(
-      R(x + 1, y + 6, 9, 3, S.outline),
-      R(x + 2, y + 5, 7, 1, S.outline),
-      R(x + 1.5, y + 6.4, 8, 2.2, S.body),
-      R(x + 3, y + 5.6, 5, 0.9, S.hi),
-      R(x + 2, y + 7.7, 7, 0.9, S.shade),
-      // Tucked head with crisp dark outline
-      R(x + 5.5, y + 3.6, 5, 3.6, S.outline),
-      R(x + 6, y + 4.1, 4, 2.6, S.body),
-      R(x + 6.5, y + 4.1, 3, 0.7, S.hi),
-      // Closed sleepy eyes
-      R(x + 6.8, y + 5.4, 1.2, 0.5, S.eye),
-      R(x + 8.5, y + 5.4, 1.1, 0.5, S.eye),
-      // Curled tail tip
-      R(x + 0.4, y + 7, 1.2, 1.2, S.shade),
-    )
+    const body = drawMatrix(SNEKI_SLEEP, x, bottom, 0.72)
     out.push(
-      `<g data-bay-sneki="sleep"><g>${body.join('')}<animateTransform attributeName="transform" type="translate" values="0 0;0 ${n(-0.35 * U)};0 0"${loop(t, 3.4)}/></g>`,
+      `<g data-bay-sneki="sleep"><g>${body}<animateTransform attributeName="transform" type="translate" values="0 0;0 ${n(-0.32 * U)};0 0"${loop(t, 3.4)}/></g>`,
     )
     ;[0, 1.7].forEach((ph, i) => {
       out.push(
-        `<text x="${n((x + 10) * U)}" y="${n((y + 3) * U)}" font-family="ui-monospace, Menlo, monospace" font-weight="bold" font-size="${5.5 + i}" fill="#7df564">z<animateTransform attributeName="transform" type="translate" values="0 0;${n(3 * U)} ${n(-6 * U)}"${loop(t, 3.4, ph)}/><animate attributeName="opacity" values="0;0.95;0"${loop(t, 3.4, ph)}/></text>`,
+        `<text x="${n((x + 9.8) * U)}" y="${n((G - 6.2) * U)}" font-family="ui-monospace, Menlo, monospace" font-weight="bold" font-size="${5.5 + i}" fill="#6bf25a">z<animateTransform attributeName="transform" type="translate" values="0 0;${n(3 * U)} ${n(-5.5 * U)}"${loop(t, 3.4, ph)}/><animate attributeName="opacity" values="0;0.95;0"${loop(t, 3.4, ph)}/></text>`,
       )
     })
     out.push('</g>')
     return out.join('')
   }
 
-  // Coiled lower body + raised expressive head
+  const body = [drawMatrix(SNEKI_BASE, x, bottom, 0.72)]
+  // Cute occasional green forked-tongue flick
   body.push(
-    // Tail curl
-    R(x, y + 7, 2, 1.5, S.shade),
-    R(x + 1, y + 6, 9, 3, S.outline),
-    R(x + 1.5, y + 6.4, 8, 2.2, S.body),
-    R(x + 2, y + 7.7, 7, 0.9, S.shade),
-    R(x + 3, y + 6.8, 4.5, 0.9, S.belly),
-    // Upright neck
-    R(x + 5, y + 3.5, 4, 3.2, S.outline),
-    R(x + 5.5, y + 3.8, 3, 2.8, S.body),
-    R(x + 6.3, y + 4.4, 1.4, 2, S.belly),
-    // Round head
-    R(x + 4, y + 0.5, 6.5, 4, S.outline),
-    R(x + 4.5, y + 1, 5.5, 3, S.body),
-    R(x + 5, y + 1, 4.5, 0.9, S.hi),
+    `<g opacity="0">${drawMatrix(SNEKI_TONGUE, x, bottom, 0.72)}<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.74;0.78;0.88;0.92;1"${loop(t, 4.4)}/></g>`,
   )
 
-  if (mode === 'shades') {
-    // Cool pixel sunglasses with white gleam + occasional tongue flick
-    body.push(
-      R(x + 4.5, y + 1.9, 6, 1.3, S.glass),
-      R(x + 5.2, y + 2.1, 1.2, 0.5, S.white),
-      R(x + 8.1, y + 2.1, 1.2, 0.5, S.white),
-      `<g opacity="0">${R(x + 10.2, y + 3.1, 1.3, 0.5, S.tongue)}${R(x + 11.4, y + 2.8, 0.6, 0.4, S.tongue)}${R(x + 11.4, y + 3.4, 0.6, 0.4, S.tongue)}<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.74;0.78;0.88;0.92;1"${loop(t, 4.5)}/></g>`,
-    )
-  } else {
-    // Bright adorable eyes
-    body.push(
-      R(x + 5.7, y + 2.1, 1.1, 1.1, S.eye),
-      R(x + 8.3, y + 2.1, 1.1, 1.1, S.eye),
-      R(x + 5.9, y + 2.1, 0.4, 0.4, S.white),
-      R(x + 8.5, y + 2.1, 0.4, 0.4, S.white),
-    )
-  }
-
   if (mode === 'garden') {
-    // Go Green sprouting leaf on top of Sneki's head
+    // Go Green sprouting double leaf right on top of the round charcoal head
+    const lx = x + 5.3
+    const ly = bottom - 16 * 0.72
     body.push(
-      `<g>${R(x + 7, y - 1.2, 0.6, 1.8, '#2d9c2a')}${R(x + 5.6, y - 2, 1.5, 1, '#5de043')}${R(x + 7.5, y - 1.8, 1.5, 1, '#7df564')}<animateTransform attributeName="transform" type="translate" values="0 0;${n(0.3 * U)} 0;0 0;${n(-0.3 * U)} 0;0 0"${loop(t, 2.8)}/></g>`,
+      `<g>${R(lx, ly - 1.4, 0.6, 1.6, '#238a1b')}${R(lx - 1.3, ly - 2.1, 1.4, 0.9, '#32d923')}${R(lx + 0.5, ly - 2, 1.4, 0.9, '#6bf25a')}<animateTransform attributeName="transform" type="translate" values="0 0;${n(0.28 * U)} 0;0 0;${n(-0.28 * U)} 0;0 0"${loop(t, 2.8)}/></g>`,
     )
   }
 
   if (mode === 'coding') {
-    // Mini Razer-green laptop facing Sneki
-    const lx = x + 10.5
+    // Sleek matte-black Razer laptop with subtle green code lines beside Sneki
+    const lx = x + 10.6
     body.push(
-      R(lx, G - 1.6, 4.2, 0.8, '#24292e'),
-      R(lx + 0.6, G - 5.2, 3.6, 3.6, '#1c2228'),
-      R(lx + 1.1, G - 4.7, 2.6, 2.6, '#0d1912'),
-      R(lx + 1.4, G - 4.2, 1.8, 0.4, '#44d62c'),
-      R(lx + 1.4, G - 3.4, 1.3, 0.4, '#7df564'),
-      R(lx + 1.4, G - 2.6, 2, 0.4, '#44d62c'),
-      `<polygon points="${n((lx + 0.6) * U)},${n((G - 4.8) * U)} ${n((lx + 0.6) * U)},${n((G - 1.8) * U)} ${n((x + 8.5) * U)},${n((G - 1) * U)} ${n((x + 8.5) * U)},${n((G - 6.5) * U)}" fill="#44d62c" opacity="0.16"><animate attributeName="opacity" values="0.18;0.08;0.18"${loop(t, 2.1)}/></polygon>`,
+      R(lx, G - 1.5, 4.2, 0.8, '#23262a'),
+      R(lx + 0.7, G - 5.1, 3.5, 3.6, '#17191c'),
+      R(lx + 1.1, G - 4.6, 2.6, 2.6, '#0d1912'),
+      R(lx + 1.4, G - 4.1, 1.8, 0.4, '#32d923'),
+      R(lx + 1.4, G - 3.3, 1.3, 0.4, '#6bf25a'),
+      R(lx + 1.4, G - 2.5, 2, 0.4, '#32d923'),
+      `<polygon points="${n((lx + 0.7) * U)},${n((G - 4.7) * U)} ${n((lx + 0.7) * U)},${n((G - 1.8) * U)} ${n((x + 8.6) * U)},${n((G - 1.2) * U)} ${n((x + 8.6) * U)},${n((G - 7) * U)}" fill="#32d923" opacity="0.16"><animate attributeName="opacity" values="0.18;0.08;0.18"${loop(t, 2.1)}/></polygon>`,
     )
   }
 
   out.push(
-    `<g data-bay-sneki="${mode}">${body.join('')}<animateTransform attributeName="transform" type="translate" values="0 0;0 ${n(-0.3 * U)};0 0"${loop(t, 2.6)}/></g>`,
+    `<g data-bay-sneki="${mode}">${body.join('')}<animateTransform attributeName="transform" type="translate" values="0 0;0 ${n(-0.28 * U)};0 0"${loop(t, 2.6)}/></g>`,
   )
   return out.join('')
 }

@@ -21,6 +21,7 @@ import {
 import { LlmConfigStore } from '../src/llm-store.mjs'
 import { buildTrayMenu } from '../src/tray-menu.mjs'
 import { renderBayScene, pickBayActivity } from '../src/bay-scene.mjs'
+import { DecorWindows } from '../src/decor-windows.mjs'
 
 const catalog = JSON.parse(fs.readFileSync(new URL('../assets/catalog.json', import.meta.url)))
 const area = { id: 'main', x: 0, y: 0, width: 1440, height: 900 }
@@ -290,4 +291,61 @@ test('bay scene renders Sneki pixel sprites across all 4 activities plus coding,
     if (act === 'fishing') assert.ok(svg.includes('weekend-tent'))
     if (act === 'sleep') assert.ok(svg.includes('night-warmth'))
   }
+})
+
+test('decor layer raises pets back above furniture on Windows Z-order after ready-to-show and top changes', () => {
+  const events = []
+  let readyCb
+  const fakeDecorWin = () => ({
+    setIgnoreMouseEvents() {},
+    once(ev, cb) {
+      if (ev === 'ready-to-show') readyCb = cb
+    },
+    showInactive() {
+      events.push('decor:show')
+    },
+    setBounds() {},
+    setAlwaysOnTop(on) {
+      events.push('decor:top:' + on)
+    },
+    isDestroyed: () => false,
+    destroy() {},
+    loadFile: () => Promise.resolve(),
+    webContents: { send() {} },
+  })
+  const fakePetWin = () => ({
+    setAlwaysOnTop(on) {
+      events.push('pet:top:' + on)
+    },
+    moveTop() {
+      events.push('pet:moveTop')
+    },
+    once() {},
+    showInactive() {},
+    hide() {},
+    setBounds() {},
+    setIgnoreMouseEvents() {},
+    setShape() {},
+    isDestroyed: () => false,
+    destroy() {},
+    loadFile: () => Promise.resolve(),
+    webContents: { setWindowOpenHandler() {}, once() {}, on() {}, send() {} },
+  })
+
+  const c = new Company(catalog, { count: 1, mode: 'free', autoSleep: false }, () => area, baseTime)
+  const pw = new PetWindows(fakePetWin, 'pet.html')
+  pw.shared = false
+  pw.reconcile(c.actors, c.prefs)
+  for (const e of pw.entries.values()) e.ready = true
+
+  const decor = new DecorWindows(fakeDecorWin, 'decor.html', () => pw.raise(true))
+  const rooms = { main: [{ kind: 'sofa', x: 0.5, y: 0.8, w: 0.1, h: 0.1 }] }
+  events.length = 0
+  decor.render([area], { rooms, decor: true, top: true }, false, c.actors)
+  assert.deepEqual(events, ['decor:top:true', 'pet:top:true'])
+
+  // When decor finishes loading and calls showInactive, pets must be raised again above it.
+  events.length = 0
+  readyCb()
+  assert.deepEqual(events, ['decor:show', 'pet:top:true'])
 })
