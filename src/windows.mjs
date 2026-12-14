@@ -1,5 +1,22 @@
 import { createRequire } from 'node:module'
 
+const GWL_EXSTYLE = -20
+const WS_EX_TRANSPARENT = 0x00000020
+const WS_EX_TOOLWINDOW = 0x00000080
+const WS_EX_APPWINDOW = 0x00040000
+const WS_EX_LAYERED = 0x00080000
+const WS_EX_NOACTIVATE = 0x08000000
+
+// Skip IME popups, floating toolbars, non-activating HUDs and click-through overlays
+// using only Win32 extended style flags, without inspecting window titles or processes.
+export function skipWindowStyle(ex) {
+  const flags = ex >>> 0
+  const app = (flags & WS_EX_APPWINDOW) !== 0
+  if (!app && (flags & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) !== 0) return true
+  if ((flags & (WS_EX_LAYERED | WS_EX_TRANSPARENT)) === (WS_EX_LAYERED | WS_EX_TRANSPARENT)) return true
+  return false
+}
+
 // Per-monitor physical coordinates are converted once at the Electron boundary.
 // Never ask for titles, text, executable paths or screenshots.
 export function windowReader(screen, ffi = createRequire(import.meta.url)('koffi')) {
@@ -11,6 +28,7 @@ export function windowReader(screen, ffi = createRequire(import.meta.url)('koffi
   const iconic = user.func('int __stdcall IsIconic(void *hwnd)')
   const exists = user.func('int __stdcall IsWindow(void *hwnd)')
   const zoomed = user.func('int __stdcall IsZoomed(void *hwnd)')
+  const exStyle = user.func('int32_t __stdcall GetWindowLongW(void *hwnd, int nIndex)')
   const owner = user.func('uint32_t __stdcall GetWindowThreadProcessId(void *hwnd, void *pid)')
   const rectangle = user.func('int __stdcall GetWindowRect(void *hwnd, void *rect)')
   const attribute = dwm.func(
@@ -34,7 +52,8 @@ export function windowReader(screen, ffi = createRequire(import.meta.url)('koffi
       !handle ||
       (desktop && ffi.address(handle) === ffi.address(desktop)) ||
       !visible(handle) ||
-      iconic(handle)
+      iconic(handle) ||
+      (exStyle && skipWindowStyle(exStyle(handle, GWL_EXSTYLE)))
     )
       return null
     if (attribute(handle, 9, rect, 16) !== 0 && !rectangle(handle, rect)) return null

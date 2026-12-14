@@ -214,7 +214,7 @@ export function checkVisits(team, now, hidden) {
         const before = s.obj.item.stage
         if (grow(s.obj.item, now)) {
           team.social.change++
-          if (before === 2)
+          if (before === 2) {
             team.journal.add(
               now,
               group,
@@ -223,6 +223,8 @@ export function checkVisits(team, now, hidden) {
               'life_water_plant',
               'bloom',
             )
+            team.ambient?.queue('bloom', group[0], now)
+          }
         }
       }
       if (now - s.start >= approach + 2 * turn) finish(team, group, s, now)

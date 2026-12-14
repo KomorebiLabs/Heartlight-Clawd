@@ -295,6 +295,7 @@ export class Life {
       this.show('sea_party_popper', '专注完成！伸个懒腰吧。', now, 12000)
     }
     const late = isNight(date)
+    const wasAsleep = this.asleep
     this.asleep =
       p.nap ||
       companion?.id === 'life_bed_sleep' ||
@@ -303,6 +304,18 @@ export class Life {
     this.mind.update(now, this.asleep)
     const job =
       this.sessions.size && [...this.sessions.values()].sort((a, b) => b.rank - a.rank || b.at - a.at)[0]
+    if (
+      wasAsleep === true &&
+      !this.asleep &&
+      !dragging &&
+      !hidden &&
+      !companion &&
+      !job &&
+      !p.focusEnd &&
+      !(this.reaction?.until > now)
+    ) {
+      this.show('stretch_tall', '早安，伸个懒腰～', now, 3400)
+    }
     this.settleStory(now)
     if (dragging) return { id: 'drag', text: '飞起来啦！' }
     if (this.reaction?.until > now) return this.reaction

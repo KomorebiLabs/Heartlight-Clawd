@@ -27,6 +27,17 @@ export function sampleDrag(drag, point, now) {
   // Never throttle positioning. Only the history used by release and shake
   // detection is sampled, so a high-rate mouse cannot erase a whole swing.
   const samples = drag.samples
+  const prev = samples.at(-1)
+  if (prev) {
+    const dt = now - prev.t
+    if (dt >= 4 && dt <= 160) {
+      const vx = ((point.x - prev.x) * 1000) / dt
+      const lever = (drag.grip?.y ?? 0.35) < 0.65 ? 1 : -1
+      const target = clamp((vx / 1350) * lever, -1.35, 1.35)
+      drag.tilt = (drag.tilt || 0) * 0.6 + target * 0.4
+      drag.tiltAt = now
+    }
+  }
   const next = { ...point, t: now }
   if (samples.length > 1 && now - samples.at(-2).t < 16) {
     samples[samples.length - 1] = next
@@ -35,6 +46,14 @@ export function sampleDrag(drag, point, now) {
   samples.push(next)
   while (now - samples[0].t >= 1000) samples.shift()
   if (!drag.shaken && samples.length >= 5 && shaken(samples)) drag.shaken = true
+}
+
+export function dragTilt(drag, now) {
+  if (!drag?.tilt) return 0
+  const age = now - (drag.tiltAt ?? now)
+  if (age >= 180) return 0
+  const decayed = drag.tilt * (1 - age / 180)
+  return Math.abs(decayed) < 0.04 ? 0 : Math.round(decayed * 20) / 20
 }
 
 function sweptAcross(last, point, dx, dy, size) {

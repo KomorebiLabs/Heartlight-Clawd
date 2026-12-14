@@ -4,7 +4,7 @@ import { measureGif } from './gif-fit.mjs'
 export function poses(actor, pose, idle, hat) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let image = pose.querySelector('#art')
-  let shown, pending, motion, lastSerial, current, blend
+  let shown, pending, motion, lastSerial, lastFacing, current, blend
   function clearBlend() {
     if (!blend) return
     blend.enter.cancel()
@@ -113,7 +113,7 @@ export function poses(actor, pose, idle, hat) {
     if (e.animationName === 'jump') actor.classList.remove('jump')
   }
   function show(state) {
-    const { view, member, impact } = state
+    const { view, member, impact, launch, facing } = state
     const still = state.still || reduced.matches
     const wasStill = actor.classList.contains('resting')
     if (!current) {
@@ -126,14 +126,30 @@ export function poses(actor, pose, idle, hat) {
     actor.classList.toggle('resting', still)
     actor.classList.toggle('peek', !!view.peek && !still)
     const direct = view.serial || view.id === 'drag' || view.id === 'roam' || (view.pair && !view.activity)
-    if (pending?.asset === view.asset && !direct && !still && !impact) return
+    if (pending?.asset === view.asset && !direct && !still && !impact && !launch) return
     const reaction = view.serial && lastSerial !== view.serial
     lastSerial = view.serial
+    const turned =
+      !!shown &&
+      !view.custom &&
+      view.id === 'roam' &&
+      !!lastFacing &&
+      !!facing &&
+      facing !== lastFacing
+    lastFacing = facing
     const different = shown?.asset !== view.asset
     const pickedUp = view.grip && !shown?.grip
-    if (pending || different || impact || reaction || still !== wasStill || !!shown?.grip !== !!view.grip)
+    if (
+      pending ||
+      different ||
+      impact ||
+      launch ||
+      reaction ||
+      still !== wasStill ||
+      !!shown?.grip !== !!view.grip
+    )
       cancel()
-    if (shown && different && !direct && !impact && !still) {
+    if (shown && different && !direct && !impact && !launch && !still) {
       change(view)
       return
     }
@@ -143,6 +159,16 @@ export function poses(actor, pose, idle, hat) {
       motion = pose.animate(
         [upright, { transform: 'scale(.975,1.045)', offset: 0.35 }, upright],
         { duration: 190, easing: 'ease-out' },
+      )
+    } else if (launch) {
+      motion = pose.animate(
+        [
+          upright,
+          { transform: 'scale(1.07,.91)', offset: 0.25 },
+          { transform: 'scale(.95,1.07)', offset: 0.62 },
+          upright,
+        ],
+        { duration: 185, easing: 'ease-out' },
       )
     } else if (impact || (reaction && view.landing)) {
       const squash = Math.max(0.025, Math.min(0.17, impact / 5600 || 0))
@@ -159,10 +185,15 @@ export function poses(actor, pose, idle, hat) {
         ],
         { duration: 150 + squash * 500, easing: 'ease-out' },
       )
+    } else if (turned) {
+      motion = pose.animate(
+        [upright, { transform: 'scale(.86,1.05)', offset: 0.35 }, upright],
+        { duration: 155, easing: 'ease-out' },
+      )
     } else if (reaction && !view.peek && !view.squint) actor.classList.add('jump')
   }
   reduced.onchange = () => {
-    if (current) show({ ...current, impact: 0 })
+    if (current) show({ ...current, impact: 0, launch: false })
   }
   function visibility() {
     if (document.hidden) {
@@ -172,7 +203,7 @@ export function poses(actor, pose, idle, hat) {
     } else if (current) {
       // Show only the latest state. Don't replay a gesture or landing.
       lastSerial = current.view.serial
-      show({ ...current, impact: 0 })
+      show({ ...current, impact: 0, launch: false })
     }
   }
   return { show, visibility }

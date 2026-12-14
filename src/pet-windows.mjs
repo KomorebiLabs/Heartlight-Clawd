@@ -214,7 +214,9 @@ export class PetWindows {
     const still = !!(calm || p.eco || p.paused)
     const impact = a.touchdown && entry.contact !== a.touchdownAt ? a.touchdown : 0
     if (impact) entry.contact = a.touchdownAt
-    force ||= entry.facing !== facing || entry.still !== still || !!impact
+    const launch = m?.type === 'hop' && entry.launchAt !== m.start
+    if (launch) entry.launchAt = m.start
+    force ||= entry.facing !== facing || entry.still !== still || !!impact || launch
     entry.facing = facing
     entry.still = still
     const layout = spriteBox(a.body)
@@ -263,6 +265,7 @@ export class PetWindows {
       layout,
       facing,
       impact,
+      launch,
       still,
       member: a.id,
       prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco },

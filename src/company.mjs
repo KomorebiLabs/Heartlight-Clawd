@@ -2,7 +2,8 @@ import { field, platforms, avoid } from './room.mjs'
 import { visit, outing, checkVisits, sit, settle } from './visits.mjs'
 import { exposed, explore, transit, collide } from './explore.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
-import { sampleDrag } from './pointer.mjs'
+import { sampleDrag, dragTilt } from './pointer.mjs'
+import { Ambient } from './ambient.mjs'
 import { Presence, quietViews } from './presence.mjs'
 import { Life, menu } from './life.mjs'
 import { Journal } from './journal.mjs'
@@ -65,6 +66,7 @@ export class Company {
     this.catalog = catalog
     this.journal = new Journal(journal)
     this.social = new Social(now, random, friendships, this.journal)
+    this.ambient = new Ambient(now)
     this.presence = new Presence()
     this.last = now
     this.setCount(counts.includes(main.count) ? main.count : 2, now)
@@ -354,6 +356,7 @@ export class Company {
         snapshot: drag.createDragSnapshot(origin, b, b),
         samples: [{ ...cursor, t: now }],
       }
+      this.ambient.queue('grab', a, now)
     }
     if (a.drag) {
       const area = body.area
@@ -375,6 +378,10 @@ export class Company {
       const samples = a.drag.samples
       if (kind === 'move') {
         sampleDrag(a.drag, cursor, now)
+        if (a.view?.id === 'drag') {
+          const lean = dragTilt(a.drag, now)
+          if ((a.view.lean || 0) !== lean) a.view = { ...a.view, lean }
+        }
       } else {
         const last = samples.at(-1)
         if (now - last.t <= 80 && (cursor.x !== last.x || cursor.y !== last.y))
@@ -637,6 +644,8 @@ export class Company {
         a.touchdown = motion.impact ?? 360
         a.touchdownAt = now
       }
+      if ((event === 'land' || event === 'bounce') && (motion?.panic || a.touchdown > 640))
+        this.ambient.queue('fall', a, now)
       if (event === 'land' || event === 'perch') this.spread(a)
       if (event === 'stop' && life.routine?.id === 'roam') life.routine = null
       if (event === 'perch' || event === 'land') {
@@ -659,6 +668,10 @@ export class Company {
       })
       a.view = view
       if (a.drag?.grip) view.grip = a.drag.grip
+      if (a.drag) {
+        const lean = dragTilt(a.drag, now)
+        if (lean) view.lean = lean
+      }
       if (!hidden && p.decor && !p.paused) sit(a, this, this.presence.state, now)
       if (body.motion?.type === 'seat') a.view = { id: 'roam', text: '' }
       if (body.motion?.type !== 'travel' && !a.drag) avoid(body)
@@ -674,8 +687,12 @@ export class Company {
         'dev_pomodoro',
         'focus',
       )
-    if (hidden) return
+    if (hidden) {
+      this.ambient.clear()
+      return
+    }
     if (calm) {
+      this.ambient.clear()
       for (const a of this.actors) rememberView(a)
       return
     }
@@ -719,7 +736,8 @@ export class Company {
       } else if (a.body.motion?.type === 'air' || a.body.motion?.type === 'hop')
         a.view = { id: 'drag', text: '', edgeAction: a.body.motion.type === 'hop' ? 'jump' : undefined }
       else if (a.view.id === 'roam' && !a.body.motion) this.walk(a)
-      rememberView(a)
     }
+    this.ambient.flush(this, now)
+    for (const a of this.actors) rememberView(a)
   }
 }

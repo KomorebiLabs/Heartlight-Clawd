@@ -87,9 +87,23 @@ export function readBackup(text, catalog) {
   if (![...home.remaining, ...home.favorites].every((id) => ids.has(id))) throw Error('动作库版本不一致。')
   return { ...home, linked: false, shortcuts: false, paused: false }
 }
-export function delays(p, busy, hidden, still) {
+export function effectiveEco(p, onBattery = false) {
+  return !!(p.eco || onBattery)
+}
+export function sampleInterval(p, follow, onBattery = false) {
+  const eco = effectiveEco(p, onBattery)
+  return follow ? (eco ? 340 : 140) : eco ? 650 : 400
+}
+export function scanInterval(p, onBattery = false) {
+  return effectiveEco(p, onBattery) ? 2400 : 900
+}
+export function cursorInterval(p, onBattery = false) {
+  return effectiveEco(p, onBattery) ? 105 : 45
+}
+export function delays(p, busy, hidden, still, onBattery = false) {
+  const eco = effectiveEco(p, onBattery)
   if (hidden) return 1000
-  if (busy) return p.eco ? 34 : 20
-  if (still) return p.eco ? 230 : 125
-  return p.eco ? 110 : 50
+  if (busy) return eco ? 34 : 20
+  if (still) return eco ? 230 : 125
+  return eco ? 110 : 50
 }

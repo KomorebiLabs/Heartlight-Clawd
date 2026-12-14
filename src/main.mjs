@@ -4,7 +4,15 @@ import { furniture } from './room.mjs'
 import { traits } from './temper.mjs'
 import { DecorWindows } from './decor-windows.mjs'
 import { shortcuts, loginSetting, backup } from './desktop.mjs'
-import { switches, allowed, delays } from './preferences.mjs'
+import {
+  switches,
+  allowed,
+  delays,
+  effectiveEco,
+  sampleInterval,
+  scanInterval,
+  cursorInterval,
+} from './preferences.mjs'
 import {
   app,
   BrowserWindow,
@@ -48,8 +56,11 @@ let displays = [],
   lastInspect = 0,
   inspect = false,
   manualHidden = false,
+  onBattery = false,
+  powerSuspended = false,
   restoreData,
   login = false
+const runtimePrefs = (p) => (effectiveEco(p, onBattery) === p.eco ? p : { ...p, eco: true })
 function monitors() {
   displays = screen.getAllDisplays().map((d) => ({ ...d.workArea, id: String(d.id) }))
 }
@@ -109,13 +120,14 @@ function refresh(force = false, readyActor) {
     lastIdle = now
     company.presence.sample(now, powerMonitor.getSystemIdleTime(), p.awayAfter)
   }
+  const eco = effectiveEco(p, onBattery)
   const follow = p.perch && p.gravity && !company.presence.parked && !p.paused
   if (
     !manualHidden &&
     p.mode !== 'present' &&
     readWindow &&
     (follow || p.fullQuiet) &&
-    now - lastSample >= (follow ? (p.eco ? 340 : 140) : 600)
+    now - lastSample >= (follow ? (eco ? 340 : 140) : 600)
   ) {
     lastSample = now
     const rect = readWindow()
@@ -123,7 +135,7 @@ function refresh(force = false, readyActor) {
       !!rect && p.fullQuiet && coversDisplay(rect, screen.getDisplayMatching(rect).bounds)
     if (!company.fullscreen) company.revealUntilExit = false
     const multi = follow && !company.presence.calm && (p.explore || company.presence.state === 'play')
-    if (multi && (rect?.id !== company.rect?.id || now - lastScan >= (p.eco ? 2400 : 900))) {
+    if (multi && (rect?.id !== company.rect?.id || now - lastScan >= scanInterval(p, onBattery))) {
       lastScan = now
       try {
         otherRects = readWindow.list()
@@ -169,8 +181,10 @@ function refresh(force = false, readyActor) {
     later()
   lastJournal = company.journal.revision
   lastFriend = social.change
-  if (!hide)
-    for (const a of company.actors) pets.render(a, p, a === readyActor, presence.parked, presence.calm)
+  if (!hide) {
+    const viewPrefs = runtimePrefs(p)
+    for (const a of company.actors) pets.render(a, viewPrefs, a === readyActor, presence.parked, presence.calm)
+  }
   if (force || now - lastDecor > 1000 || presence.parked !== decor.parked) {
     decor.parked = presence.parked
     lastDecor = now
@@ -266,7 +280,7 @@ function refresh(force = false, readyActor) {
 }
 function trackCursor(now, moved) {
   const { prefs: p, presence } = company
-  if (!pets.hidden && now - lastLook >= (p.eco ? 105 : 45)) {
+  if (!pets.hidden && now - lastLook >= cursorInterval(p, onBattery)) {
     lastLook = now
     const point = screen.getCursorScreenPoint()
     if (!moved && point.x === company.cursor?.x && point.y === company.cursor.y) return
@@ -283,6 +297,7 @@ function trackCursor(now, moved) {
   }
 }
 function frame() {
+  if (powerSuspended) return
   const now = Date.now(),
     p = company.prefs
   const moving = () =>
@@ -293,12 +308,12 @@ function frame() {
         a.body.motion?.type === 'visit' ? movingVisit(a.body.motion, now) : a.body.motion || a.hugUntil,
       ))
   const follow = readWindow && p.perch && p.gravity && !company.presence.parked && !p.paused
-  const interval = follow ? (p.eco ? 340 : 140) : p.eco ? 650 : 400
+  const interval = sampleInterval(p, follow, onBattery)
   // Keep hit testing responsive without running the whole world on every poll.
   if (moving() || pets.hidden || now - lastTick >= interval) refresh()
   else trackCursor(now, false)
   const still = now - company.cursorSince > 1200 && !company.actors.some((a) => a.drag)
-  frameTimer = setTimeout(frame, delays(p, moving(), pets.hidden, still))
+  frameTimer = setTimeout(frame, delays(p, moving(), pets.hidden, still, onBattery))
 }
 function openPanel() {
   if (panel) {
@@ -719,7 +734,7 @@ async function start() {
       info.ink = ink
       for (const [a, entry] of pets.entries)
         if (entry.gifKey === value.key)
-          pets.render(a, company.prefs, true, company.presence.parked, company.presence.calm)
+          pets.render(a, runtimePrefs(company.prefs), true, company.presence.parked, company.presence.calm)
       return
     }
     if (name === 'gif') return event.sender === panel?.webContents ? changeGif(value) : undefined
@@ -744,7 +759,8 @@ async function start() {
     if (!a || pets.hidden || company.prefs.pass) return
     company.gesture(a, kind, screen.getCursorScreenPoint(), Date.now(), grip)
     if (kind === 'move') {
-      if (a.drag) pets.render(a, company.prefs, false, company.presence.parked, company.presence.calm)
+      if (a.drag)
+        pets.render(a, runtimePrefs(company.prefs), false, company.presence.parked, company.presence.calm)
       return
     }
     refresh(true)
@@ -754,6 +770,35 @@ async function start() {
   tray.setToolTip('木漏日 · Clawd  |  单击打开小屋')
   tray.on('click', openPanel)
   tray.on('right-click', () => menu().popup())
+
+  onBattery = !!powerMonitor.isOnBatteryPower?.()
+  powerMonitor.on?.('on-battery', () => {
+    if (onBattery) return
+    onBattery = true
+    if (!powerSuspended) refresh(true)
+  })
+  powerMonitor.on?.('on-ac', () => {
+    if (!onBattery) return
+    onBattery = false
+    if (!powerSuspended) refresh(true)
+  })
+  powerMonitor.on?.('suspend', () => {
+    powerSuspended = true
+    clearTimeout(frameTimer)
+    frameTimer = null
+    for (const a of company.actors) if (a.drag) company.gesture(a, 'cancel')
+  })
+  powerMonitor.on?.('resume', () => {
+    powerSuspended = false
+    const now = Date.now()
+    lastTick = lastSample = lastScan = lastLook = lastIdle = now
+    company.last = now
+    company.surfaceAt = now
+    company.scannedAt = now
+    monitors()
+    refresh(true)
+    if (!frameTimer) frame()
+  })
 
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'])
     screen.on(event, () => {
