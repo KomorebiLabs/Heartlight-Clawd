@@ -30,7 +30,7 @@ export const gifSlots = {
 }
 
 export const gifIds = (value) => (Array.isArray(value) ? value.slice(0, 5) : value ? [value] : [])
-export const gaits = { smooth: '滑行', bounce: '轻跳', sway: '摇摆' }
+export const gaits = { smooth: '滑行', slither: '蜿蜒', bounce: '轻跳', sway: '摇摆' }
 
 export function gifSlot(view) {
   const { id } = view
@@ -43,18 +43,19 @@ export function gifSlot(view) {
 }
 
 const groups = {
-  greet: 'emo_nihao wake astro_wave',
-  pat: 'emo_lovestruck emo_self_hug emo_heart_pound emo_blow_kiss emo_comfort',
+  greet: 'emo_nihao wake astro_wave code_hello code_bye',
+  pat: 'emo_lovestruck emo_self_hug emo_heart_pound emo_blow_kiss emo_comfort emo_pretty_please',
   celebrate:
-    'emo_joy_burst emo_victory_dance emo_thumbs_up emo_high_five emo_proud_chest code_passed dev_ship_it sea_party_popper sport_podium',
-  confused: 'emo_confused emo_facepalm emo_mind_blown desk_think code_thinking code_error',
-  startled: 'emo_shock_jump emo_scared emo_nervous_sweat emo_panic_circles',
+    'emo_joy_burst emo_victory_dance emo_thumbs_up emo_high_five emo_proud_chest code_passed code_lgtm dev_lgtm dev_test_suite dev_ship_it sea_party_popper sport_podium',
+  confused:
+    'emo_confused emo_facepalm emo_mind_blown desk_think code_thinking code_plan code_compact code_error dev_rubber_duck code_bug',
+  startled: 'emo_shock_jump emo_scared emo_nervous_sweat emo_panic_circles dev_sudo',
   dizzy: 'dizzy emo_dizzy',
   shy: 'emo_shy emo_embarrassed emo_awkward',
-  sad: 'emo_lonely emo_sad_shuffle emo_gloom emo_sob_fountain emo_heartbreak emo_sulk_cloud',
+  sad: 'emo_lonely emo_sad_shuffle emo_gloom emo_sob_fountain emo_heartbreak emo_sulk_cloud code_limit',
   angry: 'emo_boiling emo_grumpy_pout emo_tantrum emo_furious_stomp emo_jealous',
   tired: 'yawn emo_yawn emo_bored_sigh',
-  coffee: 'desk_coffee code_coffee tea_sip',
+  coffee: 'desk_coffee code_coffee tea_sip tea_talk',
 }
 const byAction = new Map()
 for (const id of activityPools[0]) byAction.set(id, 'snack')
@@ -98,21 +99,67 @@ const aliases = {
   悬空: 'hang',
   休息: 'idle',
   发呆: 'idle',
+  sneki: 'idle',
+  snek: 'idle',
+  hi: 'greet',
+  omw: 'roam',
+  slither: 'roam',
+  wink: 'react',
+  thanks: 'celebrate',
+  lgtm: 'celebrate',
+  thumbsup: 'celebrate',
+  please: 'pat',
+  heart: 'pat',
+  headphones: 'music',
+  kraken: 'music',
+  sunglasses: 'work',
+  cool: 'work',
+  coding: 'work',
+  sleepy: 'sleep',
+  zzz: 'sleep',
+  cry: 'sad',
+  beast: 'angry',
+  mad: 'angry',
+  omg: 'startled',
+  shock: 'startled',
+  ninja: 'peek',
+  brb: 'peek',
+  tea: 'coffee',
+  drink: 'coffee',
+}
+function matchSlotName(filename) {
+  const name = filename
+    .toLowerCase()
+    .replace(/\.gif$/, '')
+    .replace(/^\d+[. _-]+/, '')
+    .replace(/[. _-]+\d+$/, '')
+    .trim()
+  return (
+    Object.keys(gifSlots).find((key) => name === key || name === gifSlots[key]) ||
+    (Object.hasOwn(aliases, name) && aliases[name]) ||
+    null
+  )
 }
 export function namedSlots(files, assigned) {
   const found = new Map()
   for (const file of files) {
-    const name = file.name
-      .toLowerCase()
-      .replace(/\.gif$/, '')
-      .replace(/^\d+[. _-]+/, '')
-      .trim()
-    const slot =
-      Object.keys(gifSlots).find((key) => name === key || name === gifSlots[key]) ||
-      (Object.hasOwn(aliases, name) && aliases[name])
+    const slot = matchSlotName(file.name)
     if (slot && !assigned.includes(slot)) found.set(slot, found.has(slot) ? null : file)
   }
   return [...found].filter(([, file]) => file)
+}
+export function namedSlotGroups(files, counts = {}) {
+  const groups = new Map()
+  const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+  for (const file of sorted) {
+    const slot = matchSlotName(file.name)
+    if (!slot) continue
+    const list = groups.get(slot) || []
+    if ((counts[slot] || 0) + list.length >= 5) continue
+    list.push(file)
+    groups.set(slot, list)
+  }
+  return [...groups]
 }
 
 export function expression(view) {

@@ -4,3 +4,4 @@ test-output/
 test/tmp-*/
 __pycache__/
 .check/
+partners/

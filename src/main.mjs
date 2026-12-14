@@ -30,7 +30,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Company, counts } from './company.mjs'
 import { PetWindows, describe } from './pet-windows.mjs'
-import { GifLibrary } from './gif-library.mjs'
+import { GifLibrary, scanPartnerPacks } from './gif-library.mjs'
 import { gifSlots, gaits } from './gif-slots.mjs'
 import { ToyWindow } from './toy-window.mjs'
 import { modes, plans } from './presence.mjs'
@@ -105,6 +105,7 @@ function later() {
 const pets = new PetWindows((opts) => new BrowserWindow(opts), path.join(src, 'pet.html'), options)
 const gifs = new GifLibrary(data)
 pets.gifs = gifs
+const partnerPacks = () => scanPartnerPacks(path.join(root, 'partners'))
 pets.onLost = () => {
   for (const a of company.actors) if (a.drag) company.gesture(a, 'cancel')
 }
@@ -236,6 +237,7 @@ function refresh(force = false, readyActor) {
             )
           : {},
         playingGif: pets.entries.get(a)?.gifSlot,
+        gifPacks: partnerPacks().map(({ id, name, label, slotCount }) => ({ id, name, label, slotCount })),
         nextMember: company.profiles[company.actors.length]?.name,
         prefs,
         displays,
@@ -502,6 +504,43 @@ function menu() {
     run('回到主屏', 'reset'),
     { label: '退出', click: () => app.quit() },
   ])
+}
+async function applyGifPack({ member, packId, add }) {
+  const pack = partnerPacks().find((p) => p.id === packId)
+  if (!pack) return '找不到这个本地素材包。'
+  const count = company.actors.length
+  if (add && (count >= counts.at(-1) || company.profiles[count]))
+    return '请先在数量菜单中召回原有伙伴，或为当前伙伴换装。'
+  const actor = company.actors[member]
+  if (!add && !actor) return '请选择要换装的成员。'
+  let loaded
+  try {
+    loaded = await gifs.importPack(pack)
+  } catch (error) {
+    return error.message
+  }
+  if (add) {
+    if (count !== company.actors.length) return '成员已变化，请重试。'
+    change('count', count + 1)
+    selected = count
+  } else if (actor !== company.actors[member]) {
+    return '成员已变化，请重试。'
+  }
+  const target = add ? active() : actor
+  target.life.prefs.gifSet = loaded.gifSet
+  target.life.prefs.gait = loaded.gait
+  target.life.prefs.gifScale = loaded.gifScale
+  if (add && loaded.name) target.life.prefs.name = loaded.name
+  refresh(true)
+  later()
+  return (
+    (add ? '新伙伴「' + target.life.prefs.name + '」已加入！' : '已为「' + target.life.prefs.name + '」换装！') +
+    '共载入 ' +
+    loaded.slots +
+    ' 种状态（' +
+    loaded.imported +
+    ' 张动图）。'
+  )
 }
 async function changeGif({ member, slot, bytes, add, fill, append, index }) {
   const actor = company.actors[member]
@@ -808,6 +847,7 @@ async function start() {
       return
     }
     if (name === 'gif') return event.sender === panel?.webContents ? changeGif(value) : undefined
+    if (name === 'gifPack') return event.sender === panel?.webContents ? applyGifPack(value) : undefined
     if (name === 'gifPreview') {
       if (event.sender !== panel?.webContents || !Object.hasOwn(gifSlots, value.slot)) return
       const key = gifs.available(active().life.prefs.gifSet?.[value.slot])[value.index]

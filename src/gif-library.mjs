@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { closeSync, openSync, readSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expression, gifSlot, gifSlots, gifIds } from './gif-slots.mjs'
+import { expression, gifSlot, gifSlots, gifIds, gaits } from './gif-slots.mjs'
 
 const validKey = (key) => typeof key === 'string' && /^[0-9a-f]{64}$/.test(key)
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -116,4 +116,77 @@ export class GifLibrary {
     }
     return { total: keys.size, missing }
   }
+  async importPack(pack) {
+    const gifSet = {}
+    let imported = 0
+    for (const [slot, list] of Object.entries(pack.slots || {})) {
+      if (!Object.hasOwn(gifSlots, slot)) continue
+      const names = (Array.isArray(list) ? list : [list]).slice(0, 5)
+      const keys = []
+      for (const name of names) {
+        if (typeof name !== 'string' || name.includes('/') || name.includes('\\') || name.includes('..'))
+          continue
+        const filePath = path.join(pack.dir, name)
+        try {
+          const bytes = await readFile(filePath)
+          const key = await this.store(slot, bytes)
+          if (!keys.includes(key)) {
+            keys.push(key)
+            imported++
+          }
+        } catch {
+          // Skip missing or invalid pack entries without failing the whole pack.
+        }
+      }
+      if (keys.length) gifSet[slot] = keys.length === 1 ? keys[0] : keys
+    }
+    if (!gifSet.idle) throw Error('素材包缺少日常（idle）动图。')
+    return {
+      gifSet,
+      name: typeof pack.name === 'string' && pack.name.trim() ? pack.name.trim().slice(0, 16) : null,
+      gait: Object.hasOwn(gaits, pack.gait) ? pack.gait : 'smooth',
+      gifScale:
+        Number.isInteger(pack.gifScale) && pack.gifScale >= 50 && pack.gifScale <= 100 ? pack.gifScale : 100,
+      imported,
+      slots: Object.keys(gifSet).length,
+    }
+  }
+}
+
+export function scanPartnerPacks(baseDir) {
+  if (!baseDir || !existsSync(baseDir)) return []
+  const packs = []
+  let entries = []
+  try {
+    entries = readdirSync(baseDir, { withFileTypes: true })
+  } catch {
+    return []
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const dir = path.join(baseDir, entry.name)
+    const manifestPath = path.join(dir, 'manifest.json')
+    if (!existsSync(manifestPath)) continue
+    try {
+      const parsed = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      if (!parsed || typeof parsed !== 'object' || !parsed.slots?.idle) continue
+      const slotCount = Object.keys(parsed.slots).filter((s) => Object.hasOwn(gifSlots, s)).length
+      packs.push({
+        id: String(parsed.id || entry.name),
+        name: String(parsed.name || entry.name).slice(0, 16),
+        label: String(parsed.label || parsed.name || entry.name),
+        gait: Object.hasOwn(gaits, parsed.gait) ? parsed.gait : 'smooth',
+        gifScale:
+          Number.isInteger(parsed.gifScale) && parsed.gifScale >= 50 && parsed.gifScale <= 100
+            ? parsed.gifScale
+            : 100,
+        slots: parsed.slots,
+        slotCount,
+        dir,
+      })
+    } catch {
+      // Ignore malformed local packs.
+    }
+  }
+  return packs
 }

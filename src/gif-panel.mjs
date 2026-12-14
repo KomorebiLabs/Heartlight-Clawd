@@ -1,4 +1,4 @@
-import { gifSlots, namedSlots, gaits } from './gif-slots.mjs'
+import { gifSlots, namedSlots, namedSlotGroups, gaits } from './gif-slots.mjs'
 
 async function readGif(file) {
   if (file.size > 8 * 1024 * 1024) throw Error('请选择 8 MB 以内的 GIF。')
@@ -115,10 +115,41 @@ export function gifPanel($, act) {
       slot.onchange()
     }
   }
-  return ({ selected: id, prefs, gifCounts, nextMember, playingGif }) => {
+  const packsEl = $('gifPacks')
+  let lastPacksKey = ''
+  return ({ selected: id, prefs, gifCounts, gifPacks = [], nextMember, playingGif }) => {
     const assigned = Object.keys(gifCounts).filter((k) => gifCounts[k])
     if (document.activeElement !== $('gifScale')) $('gifPercent').textContent = prefs.gifScale + '%'
     $('gifLive').textContent = playingGif ? '桌面正在显示 · ' + gifSlots[playingGif] : '桌面使用 Clawd 外观'
+    const canAdd = prefs.count < 5 && !nextMember
+    const packsKey = JSON.stringify([gifPacks, id, prefs.name, canAdd])
+    if (packsEl && packsKey !== lastPacksKey) {
+      lastPacksKey = packsKey
+      packsEl.replaceChildren()
+      packsEl.hidden = !gifPacks.length
+      for (const pack of gifPacks) {
+        const row = document.createElement('div')
+        row.className = 'row'
+        row.style.marginTop = '4px'
+        if (canAdd) {
+          const addBtn = document.createElement('button')
+          addBtn.textContent = '🐍 一键加入 · ' + pack.label
+          addBtn.onclick = async () => {
+            note.textContent = '正在导入素材包…'
+            note.textContent = await act('gifPack', { member: selected, packId: pack.id, add: true })
+          }
+          row.append(addBtn)
+        }
+        const swapBtn = document.createElement('button')
+        swapBtn.textContent = '给 ' + prefs.name + ' 换装'
+        swapBtn.onclick = async () => {
+          note.textContent = '正在导入素材包…'
+          note.textContent = await act('gifPack', { member: selected, packId: pack.id, add: false })
+        }
+        row.append(swapBtn)
+        packsEl.append(row)
+      }
+    }
     const key = JSON.stringify([id, prefs.name, prefs.count, prefs.gifSet, gifCounts, nextMember])
     if (key === previous) return
     previous = key

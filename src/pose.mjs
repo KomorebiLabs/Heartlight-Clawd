@@ -67,6 +67,7 @@ export function poses(actor, pose, idle, hat) {
     }
     image.classList.toggle('bounce', view.gait === 'bounce')
     image.classList.toggle('sway', view.gait === 'sway')
+    image.classList.toggle('slither', view.gait === 'slither')
     pose.style.rotate = !actor.classList.contains('resting') && view.lean ? view.lean * 9 + 'deg' : ''
     hat.hidden = !isIdle || !prefs.hat
     if (!hat.hidden && hat.getAttribute('src') !== '../assets/' + prefs.hat + '.svg')
