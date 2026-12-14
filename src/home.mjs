@@ -1,0 +1,412 @@
+import { editor } from './editor.mjs'
+import { journalPanel } from './journal-panel.mjs'
+import { companionPanel } from './companion-panel.mjs'
+import { gifPanel } from './gif-panel.mjs'
+import { traits, winner } from './temper.mjs'
+import { ranges } from './preferences.mjs'
+import { ACTIVITIES, periodAt, pickActivity, sceneSvg } from '../vendor/scene.mjs'
+import { modes, plans, statusNames } from './presence.mjs'
+import { toys } from './playground.mjs'
+import { gatherings } from './gatherings.mjs'
+import { hats, menu } from './life.mjs'
+import { runner } from './runner.mjs'
+import { gallery } from './gallery.mjs'
+const $ = (id) => document.getElementById(id)
+const all = (selector) => document.querySelectorAll(selector)
+const act = window.desk.act
+const companions = companionPanel($, act)
+const paintGifs = gifPanel($, act)
+const catalogReady = act('catalog')
+const book = journalPanel($, act, catalogReady)
+const paths = {
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5z',
+  home: 'M3 10 12 3l9 7v10h-6v-6H9v6H3z',
+  menu: 'M4 12h1m6 0h1m6 0h1',
+  close: 'M6 6l12 12M6 18 18 6',
+  clock: 'M12 4a9 9 0 1 0 .1 0M12 8v5l3 2M10 1h4',
+  send: 'M3 11 21 3l-8 18-2-8zM11 13l10-10',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  game: 'M8 6h8q4 0 5 6l1 5q0 5-6-1H8q-6 6-6 1l1-5q1-6 5-6zM6 11h4M8 9v4M15 12h.2M18 10h.2',
+  tune: 'M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+}
+all('[data-icon]').forEach((node) => {
+  node.innerHTML =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    paths[node.dataset.icon] +
+    '"/></svg>'
+})
+const switches = {
+  pass: '键鼠穿透',
+  dodge: '穿透时避让',
+  explore: '自由时探索窗口',
+  eco: '低功耗模式',
+  decor: '显示家具',
+  shortcuts: '全局快捷键',
+  login: '开机启动',
+  paused: '暂停自主活动',
+  roam: '自由散步',
+  social: '自主结伴',
+  autoToys: '自主玩玩具',
+  strokes: '鼠标轻抚',
+  fullQuiet: '全屏自动安静',
+  gravity: '重力与抛接',
+  perch: '跟随前台窗口',
+  mini: '迷你模式',
+  top: '桌宠置顶',
+  quiet: '关闭气泡与声音',
+  autoSleep: '深夜自动睡觉',
+  dark: '深色桌面贴纸',
+  sound: '跳舞时播放旋律',
+}
+for (const [key, text] of Object.entries(switches)) {
+  const label = document.createElement('label')
+  label.textContent = text
+  const input = document.createElement('input')
+  input.type = 'checkbox'
+  input.dataset.key = key
+  label.append(input)
+  $('switches').append(label)
+}
+for (const [id, title] of Object.entries(hats)) {
+  const btn = document.createElement('button')
+  btn.title = title
+  btn.dataset.hat = id
+  if (id) btn.innerHTML = '<img src="../assets/' + id + '.svg" alt="' + title + '">'
+  else btn.textContent = '无'
+  btn.onclick = () => act('setting', ['hat', id])
+  $('hats').append(btn)
+}
+all('[data-key]').forEach((input) => {
+  input.onchange = async () => {
+    if (input.type === 'number') {
+      const [min, max] = ranges[input.dataset.key]
+      input.value = Math.min(max, Math.max(min, Math.round(+input.value)))
+    }
+    if (input.type === 'text' && !input.value.trim()) input.value = state.prefs[input.dataset.key]
+    const error = await act('setting', [
+      input.dataset.key,
+      input.type === 'checkbox'
+        ? input.checked
+        : ['count', 'gifScale'].includes(input.dataset.key) || Object.hasOwn(ranges, input.dataset.key)
+          ? Number(input.value)
+          : input.value,
+    ])
+    $('notice').textContent = error || ''
+    if (error && input.dataset.key === 'size') {
+      input.value = state.prefs.size
+      $('pixels').textContent = state.prefs.size + ' px'
+      $('tips').textContent = error
+    }
+  }
+})
+for (const [key, title] of Object.entries(plans)) $('plan').add(new Option(title, key))
+const tips = {
+  auto: '根据操作习惯与作息切换。',
+  read: '在角落看书，不四处走动。',
+  present: '桌面隐身。单击托盘可重新选择模式。',
+  play: '允许跨窗探索和跟随鼠标。专注计时仍优先。',
+  pause: '已暂停自主活动。',
+  free: '跟随作息自由活动，保留手动睡眠和夜间作息。',
+  study: '全队一起看书、写代码。暂停散步和集体活动。',
+  night: '第一只陪你喝咖啡、赶进度，其他伙伴先睡啦。',
+  rest: '收起玩具和气泡，在屏幕底角休息。离开此模式会回到原处。',
+  full: '全屏安静中。退出全屏后自动恢复，可在设置里关闭。',
+  focus: '计时中，全队在角落自习。可在小屋提前结束。',
+}
+for (const [key, title] of Object.entries(modes)) {
+  $('initial').add(new Option(title, key))
+  if (key !== 'auto') $('ruleMode').add(new Option(title, key))
+  const button = document.createElement('button')
+  button.textContent = {
+    play: '玩耍',
+    read: '阅读',
+    present: '演示',
+    auto: '自动',
+    free: '自由',
+    study: '自习',
+    night: '深夜',
+    rest: '休息',
+  }[key]
+  button.title = title
+  button.setAttribute('aria-label', title)
+  button.dataset.mode = key
+  button.onclick = () => act('setting', ['mode', key])
+  $('modes').append(button)
+}
+for (const [key, title] of Object.entries(toys)) {
+  const button = document.createElement('button')
+  button.innerHTML = '<img src="../assets/' + key + '.svg">' + title
+  button.dataset.group = key
+  $('toys').append(button)
+}
+for (const [key, [title]] of Object.entries(gatherings)) {
+  const button = document.createElement('button')
+  button.textContent = title
+  button.dataset.group = key
+  $('groups').append(button)
+}
+let messageTimer
+all('[data-group]').forEach(
+  (button) =>
+    (button.onclick = async () => {
+      clearTimeout(messageTimer)
+      messageTimer = null
+      const message = await act('activity', button.dataset.group)
+      if (message) {
+        $('feedback').textContent = message
+        messageTimer = setTimeout(() => {
+          messageTimer = null
+          paintCompany()
+        }, 3500)
+      }
+    }),
+)
+const invitationLabels = {
+  ask: '发出邀请',
+  waiting: '等伙伴忙完',
+  accepted: '约好啦',
+  declined: '下次再玩',
+}
+function paintCompany() {
+  const { status, activity, prefs: p } = state
+  $('status').textContent = statusNames[status]
+  $('why').textContent = ['focus', 'full', 'pause'].includes(status)
+    ? tips[status]
+    : p.mode === 'auto'
+      ? '持续操作 ' + p.workAfter + ' 分钟后自习，空闲 ' + p.awayAfter + ' 分钟后自由活动。'
+      : tips[p.mode]
+  all('[data-mode]').forEach((button) =>
+    button.setAttribute('aria-pressed', button.dataset.mode === p.mode),
+  )
+  $('stopActivity').disabled = !activity
+  all('[data-group]:not(#stopActivity)').forEach((button) => {
+    const key = button.dataset.group
+    button.setAttribute('aria-pressed', activity === key)
+    button.disabled = !!gatherings[key] && p.count < 2
+  })
+  if (!messageTimer)
+    $('feedback').textContent = activity
+      ? (invitationLabels[state.invitation] || '正在进行') +
+        ' · ' +
+        (state.sceneTitle || toys[activity] || gatherings[activity]?.[0] || '双人互动')
+      : '选一项一起玩，轻点或拖动参与者可中断。'
+  $('planNote').textContent = p.plan
+    ? '它会坚持这项安排，直到你选择「跟随全队」。'
+    : '跟随全队时，它会自己找伙伴玩。'
+  companions.paint(state)
+}
+let state, hold, updateGallery, sceneKey, activity
+function paintScene(next = false) {
+  const d = new Date(),
+    period = periodAt(d.getHours(), d.getMinutes())
+  const seed = Math.floor(d.getTime() / 120000)
+  $('greet').textContent =
+    { morning: '早呀', noon: '午安', dusk: '傍晚好', night: '晚上好' }[period] + '，' + state.prefs.owner
+  if (sceneKey === period + seed && !next) return
+  sceneKey = period + seed
+  activity = next
+    ? ACTIVITIES[(ACTIVITIES.indexOf(activity) + 1) % 4]
+    : pickActivity(period, seed, d.getHours())
+  const tab = $('arcade').hidden ? 'scene' : 'postcard'
+  $(tab).innerHTML = sceneSvg({ width: 132, period, activity, t: Date.now() / 1000 })
+}
+const homeArt = Array.from(all('#actions img'), (img) => [img, img.getAttribute('src')])
+function tab(name) {
+  // The four large GIFs are only used by the home shortcuts.
+  for (const [img, src] of homeArt) {
+    if (name !== 'home') img.removeAttribute('src')
+    else if (!img.hasAttribute('src')) img.setAttribute('src', src)
+  }
+  all('section').forEach((s) => (s.hidden = s.id !== name))
+  all('[data-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === name))
+  document.querySelector('main').scrollTop = 0
+  if (name !== 'company') $('inspect').open = false
+  if (name !== 'settings') $('gifPanel').open = false
+  if (name !== 'arcade') hold?.()
+  $('scene').replaceChildren()
+  $('postcard').replaceChildren()
+  sceneKey = null
+  if (name === 'journal') book.update(state?.journalRevision)
+  else book.close()
+  if (state) {
+    updateGallery?.(state.prefs, true)
+    if (['home', 'arcade'].includes(name)) paintScene()
+  }
+}
+function tick() {
+  if (!state) return
+  if (!$('home').hidden || !$('arcade').hidden) paintScene()
+  const end = state.prefs.focusEnd
+  const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+  const two = (n) => String(n).padStart(2, '0')
+  $('time').textContent = end ? two(Math.floor(seconds / 60)) + ':' + two(seconds % 60) : '专注陪伴'
+}
+window.desk.onState((next) => {
+  state = next
+  if (!$('journal').hidden) book.update(next.journalRevision)
+  const { prefs: p, view, link } = state
+  paintCompany()
+  paintGifs(state)
+  $('pixels').textContent = p.size + ' px'
+  document.querySelector('[data-key=login]').disabled = !state.windows
+  paintRules(p.calendar)
+  if ($('inspect').open) paintStats()
+  for (const members of [$('member'), $('player')]) {
+    if (
+      members.options.length !== state.names.length ||
+      state.names.some((name, i) => members.options[i].text !== i + 1 + ' · ' + name)
+    ) {
+      members.replaceChildren(...state.names.map((name, i) => new Option(i + 1 + ' · ' + name, i)))
+    }
+    members.value = state.selected
+  }
+  $('invite').disabled = p.count === 1
+  $('progress').textContent = '本轮日常 ' + state.seen + ' / 440'
+  document.querySelector('[data-key=fullQuiet]').disabled = !state.canPerch
+  document.querySelector('[data-key=perch]').disabled = !state.canPerch || !p.gravity
+  $('platform').textContent = !state.canPerch
+    ? '前台窗口感知仅在 Windows 且原生模块可用时启用。'
+    : !p.gravity
+      ? '开启重力与抛接后，可站上窗沿。'
+      : !p.roam || p.mini
+        ? '当前仅手动拖放到窗沿。'
+        : '自动跳上窗沿，最大化时沿底边陪伴。'
+  if (!hold) hold = runner($, p.high)
+  $('bond').textContent = '♥ 亲密度 ' + p.bond
+  $('days').textContent =
+    '和 ' + p.name + ' 相遇的第 ' + (1 + Math.floor((Date.now() - p.met) / 86400000)) + ' 天'
+  $('activity').textContent = view.story ? view.story + ' · ' + view.label : view.label
+  $('sleep').textContent = state.sleep ? '叫醒它' : '打个盹'
+  $('duration').hidden = !!p.focusEnd
+  $('focus').textContent = p.focusEnd ? '结束' : '开始'
+  $('count').textContent = '已完成 ' + p.focuses + ' 次'
+  $('record').textContent = '最高分 ' + p.high
+  $('linked').textContent = link === 'on' ? '已开启' : '未开启'
+  $('unlink').hidden = link !== 'on'
+  all('[data-key]').forEach((input) => {
+    const v = input.dataset.key === 'login' ? state.login : p[input.dataset.key]
+    if (input.type === 'checkbox') input.checked = v
+    else if (document.activeElement !== input) input.value = v
+  })
+  all('[data-hat]').forEach((b) => b.classList.toggle('active', b.dataset.hat === p.hat))
+  updateGallery?.(p)
+  tick()
+})
+all('[data-tab]').forEach((button) => (button.onclick = () => tab(button.dataset.tab)))
+all('[data-act]').forEach((button) => (button.onclick = () => act(button.dataset.act)))
+$('player').onchange = () => act('select', Number($('player').value))
+$('member').onchange = () => act('select', Number($('member').value))
+$('more').onclick = () => act('menu')
+$('openJournal').append('日记')
+$('openJournal').onclick = () => tab('journal')
+$('returnJournal').onclick = () => tab('home')
+$('close').onclick = () => act('close')
+$('reset').onclick = () => act('reset')
+$('demo').onclick = () => act('demo', $('simulation').value)
+$('end').onclick = () => act('demo', 'end')
+for (const id of ['link', 'unlink'])
+  $(id).onclick = async () => {
+    const error = await act('link', id === 'link')
+    $('hint').textContent =
+      error ||
+      (id === 'link'
+        ? '已复制。粘贴到 PowerShell 启动本次 Claude 会话。'
+        : '联动已关闭，桌宠仍能独立运行。')
+  }
+$('focus').onclick = () => act('focus', state.prefs.focusEnd ? 0 : Number($('duration').value))
+$('scene').onclick = () => paintScene(true)
+$('chat').onsubmit = async (e) => {
+  e.preventDefault()
+  const input = $('chat').querySelector('input')
+  if (!input.value.trim()) return
+  const msg = input.value.trim()
+  input.value = ''
+  $('answer').textContent = await act('chat', msg)
+}
+window.onkeydown = (e) => {
+  if (e.key === 'Escape') act('close')
+}
+for (const [k, label] of Object.entries(traits)) $('trait').add(new Option(label, k))
+document.querySelector('[data-key=size]').oninput = (e) =>
+  ($('pixels').textContent = e.target.value + ' px')
+const format = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
+function paintRules(rules) {
+  $('rules').replaceChildren()
+  rules.forEach((r, i) => {
+    const row = document.createElement('div'),
+      btn = document.createElement('button')
+    row.className = 'row'
+    row.textContent = format(r.from) + ' – ' + format(r.to) + ' · ' + modes[r.mode]
+    btn.textContent = '删除'
+    btn.onclick = () => act('setting', ['calendar', rules.filter((_, j) => j !== i)])
+    row.append(btn)
+    $('rules').append(row)
+  })
+}
+$('addRule').onclick = () => {
+  const from = $('from').valueAsNumber / 60000,
+    to = $('to').valueAsNumber / 60000
+  if (Number.isFinite(from + to) && from !== to)
+    act('setting', ['calendar', [...state.prefs.calendar, { from, to, mode: $('ruleMode').value }]])
+}
+for (const key of ['export', 'import'])
+  $(key).onclick = async () => {
+    $('notice').textContent = (await act(key)) || ''
+  }
+function paintStats() {
+  const {
+    prefs: { memory: m },
+    mind: a,
+    view,
+  } = state
+  const counts = [
+    ['精力', 'energy'],
+    ['饥饿', 'hunger'],
+    ['心情', 'mood'],
+    ['社交', 'social'],
+    ['好奇', 'curiosity'],
+    ['依恋', 'attachment'],
+    ['无聊', 'boredom'],
+  ]
+  const food = menu[winner(m.meals)]
+  const physics = {
+    air: '空中',
+    walk: '走动',
+    travel: '跨屏',
+    climb: '攀爬',
+    hop: '跳跃',
+    visit: '使用家具',
+    seat: '走向座位',
+    roof: '窗顶',
+    sill: '窗沿',
+    platform: '自定义地面',
+    fullscreen: '屏幕底部',
+  }
+  $('stats').textContent = [
+    traits[a.trait] +
+      ' · ' +
+      view.label +
+      ' · ' +
+      (view.story || view.activity || statusNames[state.status]),
+    ...(view.reason ? ['缘由 · ' + view.reason] : []),
+    counts.map(([label, k]) => label + ' ' + Math.round(m[k])).join('  '),
+    '下一段偏好 · ' + (a.want || '随心选择') + '    日常倒计时 ' + a.next + ' 秒',
+    '位置 (' + a.x + ', ' + a.y + ') · ' + (physics[a.motion || a.surface] || '静止'),
+    '摸摸 ' + m.touches + ' 次 · ' + (food || '尚未投喂') + ' · ' + (toys[winner(m.toys)] || '尚未玩玩具'),
+    '常开工时间 · ' + (winner(m.hours) ? winner(m.hours) + ' 点' : '观察中'),
+    ...m.events.slice(0, 3).map((e) => new Date(e.at).toLocaleDateString() + '  ' + e.text),
+  ].join('\n')
+}
+$('inspect').ontoggle = () => {
+  act('inspect', $('inspect').open)
+  if (state && $('inspect').open) paintStats()
+}
+editor($, act, tab, () => state)
+let catalog
+tab('home')
+setInterval(tick, 1000)
+act('ready')
+catalog = await catalogReady
+updateGallery = gallery($, catalog)
+if (state) updateGallery(state.prefs, true)

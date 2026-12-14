@@ -1,0 +1,98 @@
+import { clamp } from './geometry.mjs'
+import { landingSpot } from './physics.mjs'
+
+// Only exposed roofs and hand-placed platforms within a short jump are useful.
+// Another jumper's reserved destination counts as occupied as well.
+function escape(actor, actors, now) {
+  const body = actor.body
+  const { b } = body
+  let best
+  for (const ledge of [...actor.ledges, ...body.bars]) {
+    if (!['roof', 'platform'].includes(ledge.kind) || ledge.y >= body.floor) continue
+    const target = clamp(b.x, ledge.min, ledge.max)
+    const x = landingSpot(actor, actors, ledge, target, ledge.y)
+    if (x === undefined) continue
+    const distance = Math.hypot(x - b.x, ledge.y - b.y)
+    if (
+      distance > Math.min(510, body.area.width * 0.45) ||
+      ledge.y < b.y - 200 ||
+      distance >= best?.distance
+    )
+      continue
+    if (actors.some((other) => other.body.motion?.rescue === ledge.id)) continue
+    best = { ledge, x, distance }
+  }
+  if (!best) return false
+  body.jump(best.ledge, best.x, now)
+  body.motion.rescue = best.ledge.id
+  return true
+}
+
+export function followLedge(team, a, now, previousSample, status) {
+  const { body, life } = a
+  const old = body.support
+  if (!old || old.kind === 'platform') return
+  const next = a.ledges.find((l) => l.id === old.id)
+  const playing =
+    team.presence.state === 'play' &&
+    !team.prefs.paused &&
+    !team.prefs.focusEnd &&
+    !a.duet &&
+    !life.asleep &&
+    !life.sessions.size &&
+    !life.prefs.plan
+  if (!playing) return body.follow(next)
+  if (!next && body.b.y < body.floor) {
+    const reason = status?.(old.id)
+    if (reason === 'minimized' && team.prefs.roam && !team.prefs.mini && escape(a, team.actors, now)) return
+    if (reason === 'closed' || reason === 'minimized') {
+      body.fall()
+      body.motion.hoverUntil = now + (reason === 'closed' ? 260 : 130)
+      body.motion.panic = true
+      return
+    }
+  }
+  if (!next || next.kind !== old.kind) return body.follow(next)
+  // Measure translation over the actual sample interval, not the animation frame.
+  // Do not interpret a resized or newly obscured edge as a throw.
+  const dx = next.min - old.min,
+    dy = next.y - old.y
+  const dt = Math.max(0.1, (now - Math.max(previousSample, a.perchedAt ?? previousSample)) / 1000)
+  const translated =
+    Math.abs(next.max - old.max - dx) < 2 &&
+    old.rect &&
+    next.rect.width === old.rect.width &&
+    next.rect.height === old.rect.height &&
+    Math.abs(next.rect.x - old.rect.x - dx) < 2 &&
+    Math.abs(next.rect.y - old.rect.y - dy) < 2
+  const speed = translated ? Math.hypot(dx, dy) / dt : 0
+  if (speed > 900) {
+    body.fall(clamp((dx * 0.4) / dt, -650, 650), clamp((dy * 0.3) / dt - 150, -500, 360))
+    if (body.motion) body.motion.panic = true
+    a.skipLedge = now + 900
+    return
+  }
+  body.follow(next)
+  if (speed > 230) {
+    if (body.motion?.type === 'walk') body.motion = null
+    a.gripUntil = now + 520
+    a.lean = -Math.sign(dx)
+  }
+}
+
+export function windowPose(a, now) {
+  const { body } = a
+  const m = body.motion
+  if (m?.type === 'climb') {
+    const t = now - m.start
+    if (t < 1400) return { id: 'roam', text: '' }
+    if (t < 5500) return { id: 'sport_rope_climb', text: '', edgeAction: 'climb' }
+    return { id: 'drag', text: '', edgeAction: 'hang', sidePeek: m.peek || 0 }
+  }
+  if (m?.type === 'air' && m.panic)
+    return now < m.hoverUntil ? { id: 'emo_confused', text: '' } : { id: 'emo_shock_jump', text: '' }
+  if (m?.rescue) return { id: 'drag', edgeAction: 'jump', text: '' }
+  if (m?.purpose === 'rim') return { id: 'roam', text: '' }
+  if (body.support && !m && now < a.gripUntil && !a.drag)
+    return { id: 'drag', text: '', edgeAction: 'hang', lean: a.lean }
+}

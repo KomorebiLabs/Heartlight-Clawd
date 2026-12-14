@@ -1,0 +1,22 @@
+{
+  "name": "komorebi-clawd",
+  "productName": "Komorebi Clawd",
+  "version": "1.3.0-dev.2",
+  "private": true,
+  "description": "木漏日 · Clawd 的桌面小屋",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "smoke": "electron test/smoke.cjs",
+    "benchmark": "electron test/performance.cjs",
+    "portable": "node tools/portable.mjs",
+    "simulate": "node test/simulate.mjs"
+  },
+  "devDependencies": {
+    "electron": "41.10.4"
+  },
+  "dependencies": {
+    "koffi": "2.16.3"
+  }
+}

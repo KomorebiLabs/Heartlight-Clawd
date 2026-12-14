@@ -1,0 +1,95 @@
+import { modes, plans } from './presence.mjs'
+import { traits } from './temper.mjs'
+import { tools } from './room.mjs'
+import { validJournal } from './journal.mjs'
+export const switches = [
+  'roam',
+  'top',
+  'mini',
+  'dark',
+  'autoSleep',
+  'quiet',
+  'sound',
+  'social',
+  'gravity',
+  'perch',
+  'fullQuiet',
+  'autoToys',
+  'strokes',
+  'pass',
+  'dodge',
+  'explore',
+  'eco',
+  'decor',
+  'shortcuts',
+  'paused',
+]
+export const ranges = {
+  size: [64, 288],
+  pace: [4, 120],
+  activityLevel: [1, 4],
+  workAfter: [1, 60],
+  awayAfter: [1, 60],
+}
+export function allowed(key, value) {
+  if (Object.hasOwn(ranges, key)) {
+    const [min, max] = ranges[key]
+    return Number.isInteger(value) && value >= min && value <= max
+  }
+  if (key === 'initial') return value === 'last' || Object.hasOwn(modes, value)
+  if (key === 'fullAction') return ['rest', 'hide'].includes(value)
+  if (key === 'calendar')
+    return (
+      Array.isArray(value) &&
+      value.every(
+        (i) =>
+          [i.from, i.to].every((n) => Number.isInteger(n) && n >= 0 && n < 1440) &&
+          Object.hasOwn(modes, i.mode) &&
+          i.mode !== 'auto',
+      )
+    )
+  if (key === 'rooms')
+    return (
+      value &&
+      typeof value === 'object' &&
+      Object.values(value).every(
+        (room) =>
+          Array.isArray(room) &&
+          room.every(
+            (i) =>
+              Object.hasOwn(tools, i.kind) &&
+              [i.x, i.y, i.w, i.h].every((n) => Number.isFinite(n) && n >= 0 && n <= 1),
+          ),
+      )
+    )
+  return false
+}
+export function readBackup(text, catalog) {
+  const { format, home } = JSON.parse(text)
+  if (
+    format !== 'komorebi-clawd-v1' ||
+    !Array.isArray(home.companions) ||
+    ![1, 2, 3, 4, 5].includes(home.count)
+  )
+    throw Error('请选择「木漏日」导出的存档。')
+  if (!validJournal(home.journal)) throw Error('生活日记格式无效。')
+  for (const key of [...Object.keys(ranges), 'initial', 'rooms', 'calendar', 'fullAction'])
+    if (!allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
+  for (const a of [home, ...home.companions]) {
+    if (
+      !Object.hasOwn(traits, a.trait ?? 'natural') ||
+      !Object.hasOwn(plans, a.plan ?? '') ||
+      (a.memory && !Array.isArray(a.memory.events))
+    )
+      throw Error('成员资料无效。')
+  }
+  const ids = new Set(catalog.map((c) => c.id))
+  if (![...home.remaining, ...home.favorites].every((id) => ids.has(id))) throw Error('动作库版本不一致。')
+  return { ...home, linked: false, shortcuts: false, paused: false }
+}
+export function delays(p, busy, hidden, still) {
+  if (hidden) return 1000
+  if (busy) return p.eco ? 34 : 20
+  if (still) return p.eco ? 230 : 125
+  return p.eco ? 110 : 50
+}

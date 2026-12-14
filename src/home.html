@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'"
+    />
+    <title>木漏日 · Clawd</title>
+    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="journal.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../assets/32x32.png" /><b>木漏日</b><span>Komorebi Clawd</span>
+      <div class="fill"></div>
+      <button id="openJournal" title="生活日记" data-icon="book"></button>
+      <button id="more" title="桌宠菜单" data-icon="menu"></button
+      ><button id="close" title="收起小屋" data-icon="close"></button>
+    </header>
+    <main>
+      <section id="home">
+        <div class="row greeting">
+          <h1 id="greet"></h1>
+          <span id="bond" class="pill"></span>
+        </div>
+        <div class="row meta"><span id="days"></span><span id="activity"></span></div>
+        <button id="scene" title="轻点切换海湾活动"></button>
+        <div class="row sectiontitle">
+          <h2>一起做点什么</h2>
+          <span class="muted">轻点摸摸 · Shift + 点击一起玩</span>
+        </div>
+        <div id="actions">
+          <button data-act="feed"><img src="../assets/motion/life_donut_toss.gif" />喂点心</button>
+          <button data-act="music" title="可在设置里开启旋律">
+            <img src="../assets/motion/vibe_headphones.gif" />来一首
+          </button>
+          <button data-act="surprise"><img src="../assets/motion/astro_wave.gif" />变个身</button>
+          <button data-act="nap">
+            <img src="../assets/motion/life_bed_sleep.gif" /><span id="sleep">打个盹</span>
+          </button>
+        </div>
+        <div class="row focus">
+          <i data-icon="clock"></i>
+          <div class="fill"><b id="time">专注陪伴</b><small id="count"></small></div>
+          <select id="duration" aria-label="专注时长">
+            <option value="1">1 分钟</option>
+            <option value="15">15 分钟</option>
+            <option value="25" selected>25 分钟</option>
+            <option value="45">45 分钟</option>
+          </select>
+          <button id="focus" class="primary">开始</button>
+        </div>
+        <div id="answer">试试轻点我的手、头和肚子吧。</div>
+        <form id="chat" class="row">
+          <input maxlength="80" aria-label="聊天" placeholder="和我说句话… 试试「抱抱」" /><button
+            title="发送"
+            class="primary"
+            data-icon="send"
+          ></button>
+        </form>
+      </section>
+      <section id="journal" hidden>
+        <div class="row">
+          <h1>生活日记</h1>
+          <button id="returnJournal">返回小屋</button>
+        </div>
+        <div class="row" id="books">
+          <button data-book="days">日常</button>
+          <button data-book="pins">收藏夹</button>
+          <button data-book="stamps">纪念章</button>
+        </div>
+        <div class="row" id="journalFilters">
+          <select id="journalDay" aria-label="选择日期"></select>
+          <select id="journalWho" aria-label="筛选伙伴"></select>
+        </div>
+        <div id="memoryCard" hidden>
+          <img id="memoryArt" alt="" />
+          <div class="fill">
+            <small id="memoryBy"></small>
+            <h2 id="memoryTitle"></h2>
+            <p id="memoryLine"></p>
+          </div>
+        </div>
+        <div id="journalHint" class="note" role="status"></div>
+        <div id="moments"></div>
+      </section>
+      <section id="company" hidden>
+        <div class="row greeting">
+          <h1>陪伴方式</h1>
+          <span class="pill" id="status"></span>
+        </div>
+        <div id="modes"></div>
+        <p id="why"></p>
+        <div class="row">
+          <h2>桌面游乐场</h2>
+          <button id="stopActivity" data-group="stop">结束活动</button>
+        </div>
+        <div id="toys"></div>
+        <div id="groups"></div>
+        <p id="feedback" role="status"></p>
+        <div class="row">
+          <h2>单独安排</h2>
+          <select id="player" aria-label="当前成员和活动发起者"></select>
+          <select data-key="plan" id="plan" aria-label="单独安排"></select>
+        </div>
+        <p class="muted" id="planNote">跟随全队时，它会自己找伙伴玩。</p>
+        <div class="row size">
+          <b>它的性格</b
+          ><select data-key="trait" id="trait"></select>
+        </div>
+        <p id="habit"></p>
+        <div id="friends"></div>
+        <p id="choiceNote" role="status"></p>
+        <div id="places"></div>
+        <details id="pantry">
+          <summary>点心盒</summary>
+          <p>点击投喂当前成员，或拖给桌面上的伙伴。♥ 标记最常吃的点心。</p>
+          <div id="snacks"></div>
+          <p id="snackNote" role="status"></p>
+        </details>
+        <details id="inspect">
+          <summary>观察它的生活</summary>
+          <div id="stats"></div>
+        </details>
+      </section>
+      <section id="layout" hidden>
+        <div class="row greeting">
+          <h1>布置桌面</h1>
+          <select id="monitor"></select
+          ><button id="back">返回</button>
+        </div>
+        <p id="mapHint" class="muted">选择工具，再在下方桌面缩略图中拖画或放置。</p>
+        <div id="map"></div>
+        <div class="row edit">
+          <button id="pick">移动</button
+          ><input
+            type="range"
+            min="48"
+            max="240"
+            step="4"
+            aria-label="家具尺寸"
+            id="scale"
+            value="96"
+          /><button id="remove">移除选中</button>
+        </div>
+        <div id="buildTools"></div>
+        <div class="row edit">
+          <button id="unbound">整屏活动</button><button id="hideRoom">隐藏家具</button
+          ><button id="saveRoom" class="primary">保存布局</button>
+        </div>
+        <p class="muted" id="mapNote">家具默认不放置。可添加多条地面和禁区。保存后生效。</p>
+      </section>
+      <section id="gallery" hidden>
+        <div class="row greeting">
+          <h1>动作图鉴</h1>
+          <span id="total" class="pill"></span>
+        </div>
+        <div class="row filters">
+          <select id="group" aria-label="分类"></select
+          ><input id="search" placeholder="搜索动作" aria-label="搜索动作" /><button
+            id="stars"
+            title="只看收藏"
+          >
+            ♡
+          </button>
+        </div>
+        <div id="tiles"></div>
+        <div class="row pages">
+          <button id="prev">‹ 上页</button><span id="page"></span><button id="next">下页 ›</button>
+        </div>
+        <div class="muted center"><span id="progress"></span> · 点心形优先安排</div>
+      </section>
+      <section id="arcade" hidden>
+        <div class="row greeting">
+          <h1>海湾跑酷</h1>
+          <span class="pill" id="record"></span>
+        </div>
+        <p>跳过仙人掌和小虫子，每 100 分加速一次。</p>
+        <div class="track">
+          <div class="row"><b id="gameStatus">准备好了吗？</b><strong id="score">00000</strong></div>
+          <canvas width="100" height="16" id="runner"></canvas>
+        </div>
+        <div class="row play">
+          <button class="primary fill" id="jump">起跑 / 跳跃</button><button id="pause">暂停</button>
+        </div>
+        <p class="muted center">空格或点击跑道跳跃 · P 暂停</p>
+        <div id="postcard"></div>
+      </section>
+      <section id="settings" hidden>
+        <div class="row greeting">
+          <h1>偏好设置</h1>
+          <button id="reset">回到主屏</button>
+        </div>
+        <div class="row size">
+          <b>桌宠大小</b
+          ><input aria-label="桌宠大小" data-key="size" type="range" min="64" max="288" step="4" /><output
+            id="pixels"
+          ></output>
+        </div>
+        <div class="row size">
+          <b title="看书、写代码会多待一会儿。下一段动作生效。">日常最短停留</b
+          ><select data-key="pace">
+            <option value="4">4 秒 · 旧版</option>
+            <option value="12">12 秒</option>
+            <option value="24">24 秒 · 舒缓</option>
+            <option value="45">45 秒</option>
+            <option value="90">90 秒</option>
+            <option value="120">2 分钟</option>
+          </select>
+        </div>
+        <div class="row size">
+          <b>安静</b><input aria-label="活跃程度" type="range" data-key="activityLevel" min="1" max="4" /><b
+            >活跃</b
+          >
+        </div>
+        <button id="build" class="primary">布置桌面 · 地面、禁区与家具</button>
+        <div class="row team">
+          <label
+            >数量
+            <select data-key="count" aria-label="桌宠数量">
+              <option value="1">1 只</option>
+              <option value="2">2 只</option>
+              <option value="3">3 只</option>
+              <option value="4">4 只</option>
+              <option value="5">5 只</option>
+            </select></label
+          >
+          <select id="member" aria-label="当前桌宠"></select>
+          <button id="invite" data-act="invite">一起玩</button>
+        </div>
+        <p class="muted" id="tips">不按键，在头顶来回轻抚。长按松开抱抱，Shift + 点击邀请伙伴。</p>
+        <div class="row names">
+          <label>它的名字<input data-key="name" maxlength="16" /></label
+          ><label>怎么叫你<input data-key="owner" maxlength="16" /></label>
+        </div>
+        <details id="gifPanel">
+          <summary>GIF 伙伴 <small id="gifStatus"></small></summary>
+          <p class="muted">一张透明 GIF 即可加入。每张最多 8 MB，未设置的表情会沿用基础动作或日常动图。</p>
+          <button class="primary" id="gifAdd">＋ 新增一只 GIF 伙伴</button>
+          <p class="muted" id="gifLimit"></p>
+          <div id="gifSample" class="row" hidden>
+            <img id="gifPreview" alt="所选动图" hidden />
+            <div class="fill">
+              <b id="gifCaption"></b>
+              <div class="muted" id="gifLive"></div>
+            </div>
+          </div>
+          <div class="row" id="gifStyle" hidden>
+            <label for="gifScale">大小</label>
+            <input id="gifScale" type="range" min="50" max="100" step="5" data-key="gifScale" />
+            <span id="gifPercent"></span>
+            <select aria-label="移动风格" id="gait" data-key="gait"></select>
+          </div>
+          <div class="row">
+            <b id="gifMember"></b>
+            <select id="gifSlot" aria-label="动图用途"></select>
+            <button id="gifPick">选择动图</button>
+          </div>
+          <input type="file" accept="image/gif,.gif" id="gifFile" hidden />
+          <div class="row" id="gifVariants" hidden>
+            <button id="gifNext" title="预览下一张"></button>
+            <button id="gifAppend">＋ 加一张</button>
+            <button id="gifRemove">移除这张</button>
+          </div>
+          <input type="file" accept="image/gif,.gif" multiple id="gifBatchFile" hidden />
+          <div id="gifBatch" hidden>
+            <button id="gifFill">批量补齐表情</button>
+            <p class="muted">支持编号和常见动作名，如「03-看书.gif」。每项最多 5 张，下次触发时换图。</p>
+          </div>
+          <div class="row" id="gifActions">
+            <button id="gifClear">自动匹配</button>
+            <button id="gifReset">恢复 Clawd 外观</button>
+          </div>
+          <p class="muted" id="gifNote" role="status"></p>
+        </details>
+        <h2 id="hatTitle">穿戴 <small>站立发呆时佩戴</small></h2>
+        <div id="hats"></div>
+        <details>
+          <summary>默认模式与作息</summary>
+          <label class="row"
+            >启动时<select id="initial" data-key="initial">
+              <option value="last">沿用上次</option>
+            </select></label
+          >
+          <label class="row"
+            >全屏安静方式<select data-key="fullAction">
+              <option value="rest">角落休息</option>
+              <option value="hide">完全隐藏</option>
+            </select></label
+          >
+          <label class="row"
+            >持续操作几分钟后自习<input type="number" data-key="workAfter" min="1" max="60"
+          /></label>
+          <label class="row"
+            >空闲几分钟后离开<input type="number" data-key="awayAfter" min="1" max="60"
+          /></label>
+          <p class="muted">自动模式按每天时段切换，重叠时优先采用第一条。</p>
+          <div id="rules"></div>
+          <div class="row">
+            <input type="time" aria-label="开始" id="from" value="09:00" /><input
+              type="time"
+              aria-label="结束"
+              id="to"
+              value="12:00"
+            /><select id="ruleMode"></select>
+          </div>
+          <button id="addRule">添加时段</button>
+        </details>
+        <div id="switches"></div>
+        <p class="muted" id="platform"></p>
+        <p class="muted">
+          穿透后从托盘恢复。快捷键为 Ctrl + Alt + Shift 加 H 隐藏、R 召回、P 暂停、M 切模式、T 穿透。
+        </p>
+        <div class="row size">
+          <button id="export">导出存档</button><button id="import">导入存档</button
+          ><small id="notice" role="status"></small>
+        </div>
+        <div class="row link">
+          <b>Claude Code</b><span id="linked" class="muted"></span>
+          <div class="fill"></div>
+          <button id="link">复制启动命令</button><button id="unlink">关闭</button>
+        </div>
+        <p class="muted" id="hint" style="margin-bottom: 10px">
+          仅联动用此命令启动的会话，不修改 Claude 配置。
+        </p>
+        <div class="row">
+          <select id="simulation" aria-label="模拟工作状态">
+            <option value="think">思考</option>
+            <option value="write">写代码</option>
+            <option value="run">运行命令</option>
+            <option value="read">阅读</option>
+            <option value="search">搜索</option>
+            <option value="wait">等待回应</option>
+            <option value="error">出错</option>
+            <option value="done">完成</option></select
+          ><button id="demo">模拟动作</button><button id="end">停止模拟</button>
+        </div>
+        <p class="note">
+          本地陪伴使用预设回复，不上传对话。<br />Clawd 400 by 风花叶 — CC BY 4.0<br />Clawd Stickers ·
+          alwinecor / Clawd Buddy · zhanbodev<br />Clawd on Desk · rullerzhou-afk / 角色归 Anthropic 所有
+        </p>
+      </section>
+    </main>
+    <nav>
+      <button data-tab="home"><i data-icon="home"></i>小屋</button
+      ><button data-tab="company"><i data-icon="heart"></i>陪伴</button
+      ><button data-tab="gallery"><i data-icon="grid"></i>图鉴</button
+      ><button data-tab="arcade"><i data-icon="game"></i>游戏</button
+      ><button data-tab="settings"><i data-icon="tune"></i>设置</button>
+    </nav>
+    <script type="module" src="home.mjs"></script>
+  </body>
+</html>

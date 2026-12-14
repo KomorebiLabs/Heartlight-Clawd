@@ -1,0 +1,135 @@
+#openJournal {
+  color: var(--accent);
+  font-size: 13px;
+  gap: 5px;
+}
+#openJournal:hover {
+  background: var(--peach);
+}
+#returnJournal,
+#journalFilters select,
+#books button {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+#books {
+  padding: 4px;
+  background: #f1ebde;
+  border-radius: 13px;
+  margin: 12px 0;
+}
+#books button {
+  flex: 1;
+  background: none;
+  border: none;
+  color: #776851;
+}
+#books [aria-pressed='true'] {
+  background: #fffefa;
+  color: var(--accent);
+  box-shadow: 0 1px 4px #8f642325;
+}
+#journalFilters select {
+  flex: 1;
+}
+#memoryCard {
+  display: flex;
+  align-items: center;
+  min-height: 115px;
+  margin-top: 12px;
+  padding: 10px 16px 10px 6px;
+  border-radius: 15px;
+  gap: 8px;
+  background:
+    radial-gradient(ellipse at 8% 125%, #f3ceae 0 24%, transparent 24.5%),
+    linear-gradient(110deg, #fbe2cb, #fff1dc);
+  border: 1px solid #f2d5b8;
+  overflow-wrap: anywhere;
+}
+#memoryCard h2 {
+  font-size: 18px;
+  color: #863c24;
+}
+#memoryCard p {
+  font-size: 13px;
+  margin-top: 3px;
+}
+#memoryCard small {
+  color: #875d43;
+}
+#memoryArt {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#journalHint {
+  margin: 12px 0 7px;
+}
+.moment,
+.stamp {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px dashed var(--line);
+}
+.moment button {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  gap: 10px;
+  padding: 8px;
+}
+.moment button:first-child {
+  flex: 1;
+}
+.moment button:hover {
+  background: #f5ecdd;
+}
+.moment button[aria-pressed='true'] {
+  background: var(--mint);
+}
+.moment time {
+  font: 12px monospace;
+  color: #6b715e;
+}
+.moment .fill {
+  min-width: 0;
+}
+.moment small,
+.moment b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moment .pin {
+  color: #b05529;
+  font-size: 21px;
+}
+.stamp {
+  gap: 10px;
+  padding: 12px 0;
+}
+.stamp i {
+  background: #eee8dc;
+  color: #9d927e;
+  font: bold 16px/30px system-ui;
+  text-align: center;
+  width: 30px;
+  border-radius: 50%;
+}
+.stamp.earned i {
+  background: #f8d995;
+  color: #954818;
+}
+.stamp.earned b {
+  color: #a24527;
+}
+.stamp small:first-of-type {
+  flex: 1;
+}
+.blankPage {
+  padding: 46px 15px;
+  text-align: center;
+  color: var(--muted);
+}

@@ -1,0 +1,311 @@
+import { pathToFileURL } from 'node:url'
+import { Strokes } from './presence.mjs'
+import { spriteBox } from './physics.mjs'
+import { fitInk } from './gif-fit.mjs'
+const labels = {
+  idle: '自在发呆',
+  roam: '散步中',
+  drag: '腾空中',
+  wake: '睡醒了',
+  dizzy: '晕乎乎',
+  yawn: '打哈欠',
+}
+
+export function describe(a) {
+  const item = a.life.items.get(a.view.id)
+  const asset = item
+    ? (a.life.prefs.dark && item.dark) || item.file
+    : 'assets/' + a.view.id + (['idle', 'drag', 'roam'].includes(a.view.id) ? '.svg' : '.apng')
+  return { ...a.view, asset, label: item?.title || labels[a.view.id] }
+}
+
+// The native grab frame stays square. Only the painted image, petting and
+// feeding use the fitted rectangle. A ledge is 1/12 above the Clawd frame base.
+export function gifBox(size, aspect, perched, percent = 100) {
+  const foot = perched ? Math.round((size * 11) / 12) : size
+  const scale = percent >= 50 && percent <= 100 ? percent / 100 : 1
+  const width = Math.max(1, Math.round(Math.min(size, foot * aspect) * scale))
+  const height = Math.max(1, Math.round(Math.min(foot, size / aspect) * scale))
+  return { width, height, top: foot - height }
+}
+
+// One transparent surface per pet, one cursor sample for the whole group.
+// Only position updates run at motion speed. Send art to the renderer on change.
+export class PetWindows {
+  constructor(create, html, defaults = {}) {
+    this.create = create
+    this.html = html
+    this.defaults = defaults
+    this.entries = new Map()
+    this.pending = new Map()
+    this.serial = 0
+    this.hidden = false
+    this.shared = true
+  }
+  options(actor) {
+    return {
+      ...this.defaults,
+      ...actor.body.b,
+      transparent: true,
+      hasShadow: false,
+      skipTaskbar: true,
+      focusable: false,
+      backgroundColor: '#00000000',
+      title: 'Clawd ' + (actor.id + 1),
+    }
+  }
+  reconcile(actors, prefs) {
+    this.actors = actors
+    this.prefs = prefs
+    for (const [name, actor] of this.pending) if (!actors.includes(actor)) this.pending.delete(name)
+    // Close dependent windows before the opener, including on long hides.
+    for (const [actor, entry] of [...this.entries].reverse()) {
+      if (actors.includes(actor)) continue
+      this.entries.delete(actor)
+      if (!entry.win.isDestroyed()) entry.win.destroy()
+    }
+    const [primary] = actors
+    if (!primary) return
+    if (!this.entries.has(primary)) this.standalone(primary, this.shared)
+    for (const actor of actors.slice(1)) {
+      if (this.entries.has(actor) || [...this.pending.values()].includes(actor)) continue
+      if (this.shared) this.request(primary, actor)
+      else this.standalone(actor)
+    }
+  }
+  attach(actor, win) {
+    win.setAlwaysOnTop(this.prefs.top, 'floating')
+    const entry = { win, strokes: new Strokes(), ready: false, ignore: false }
+    this.entries.set(actor, entry)
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed()) return
+      entry.ready = true
+      if (!this.hidden) win.showInactive()
+    })
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    win.webContents.once('render-process-gone', () => {
+      if (!this.shared || this.entries.get(actor) !== entry) return
+      // Rebuild once with independent renderers if the shared one dies.
+      this.shared = false
+      const { actors, prefs } = this
+      this.reconcile([], prefs)
+      this.onLost?.()
+      if (!this.hidden) this.reconcile(actors, prefs)
+    })
+  }
+  standalone(actor, primary = false) {
+    const win = this.create(this.options(actor))
+    this.attach(actor, win)
+    if (primary) {
+      const web = win.webContents
+      const url = pathToFileURL(this.html).href
+      web.setWindowOpenHandler((details) => {
+        const child = this.pending.get(details.frameName)
+        if (!child || details.url !== url || web.getURL() !== url) return { action: 'deny' }
+        return { action: 'allow', overrideBrowserWindowOptions: this.options(child) }
+      })
+      web.on('did-create-window', (child, { frameName }) => {
+        const member = this.pending.get(frameName)
+        if (!member) return child.destroy()
+        this.pending.delete(frameName)
+        this.attach(member, child)
+      })
+    }
+    win.loadFile(this.html).catch((error) => {
+      if (!win.isDestroyed()) console.error(error)
+    })
+  }
+  // Same-origin popups can share a renderer while retaining separate native
+  // bounds, pointer capture and IPC identities. Only the main process assigns names.
+  async request(primary, actor) {
+    const web = this.entries.get(primary).win.webContents
+    const name = 'clawd-' + ++this.serial
+    this.pending.set(name, actor)
+    try {
+      await web.executeJavaScript("!!window.open('pet.html', '" + name + "')")
+    } catch (error) {
+      if (this.pending.has(name)) console.warn('伙伴窗口改为独立加载', error.message)
+    }
+    // did-create-window precedes the reply. Shrinking the group or hiding
+    // the pets also cancels outstanding requests.
+    if (this.pending.delete(name)) this.standalone(actor)
+  }
+  actorFor(sender) {
+    for (const [actor, { win }] of this.entries) if (win.webContents === sender) return actor
+  }
+  at({ x, y }) {
+    if (this.hidden) return
+    let nearest,
+      best = Infinity
+    for (const [a, entry] of this.entries) {
+      if (!entry.ready || !entry.layout) continue
+      const { size, top } = entry.layout,
+        b = a.body.b
+      const art = entry.hitBox ?? entry.art
+      const dx = x - b.x - b.width / 2 - (art?.offset || 0),
+        dy = y - b.y - top - (art ? art.top + art.height / 2 : size * 0.65) + (a.view.lift || 0)
+      const distance = Math.hypot(dx, dy)
+      if (
+        Math.abs(dx) < (art ? art.width / 2 : size * 0.45) &&
+        Math.abs(dy) < (art ? art.height / 2 : size * 0.35) &&
+        distance < best
+      ) {
+        best = distance
+        nearest = a
+      }
+    }
+    return nearest
+  }
+  show(show) {
+    this.hidden = !show
+    for (const { win, ready } of this.entries.values()) if (ready) show ? win.showInactive() : win.hide()
+  }
+  top(on) {
+    for (const { win } of this.entries.values()) win.setAlwaysOnTop(on, 'floating')
+  }
+  render(a, p, force, parked, calm = parked) {
+    const entry = this.entries.get(a)
+    if (!entry) return // The requested child is still loading.
+    const { win, last } = entry
+    if (p.pass !== entry.pass) {
+      entry.pass = p.pass
+      entry.ignore = p.pass
+      win.setIgnoreMouseEvents(p.pass)
+    }
+    const quiet = p.quiet || parked || (p.activityLevel === 1 && !a.view.serial)
+    const { hat, dark, gifScale, gait } = a.life.prefs
+    const gifSet = a.life.prefs.gifSet
+    const perched = !!gifSet && !!a.body.support
+    force ||=
+      entry.gifSet !== gifSet ||
+      entry.perched !== perched ||
+      entry.gifScale !== gifScale ||
+      entry.gait !== gait
+    entry.gifScale = gifScale
+    entry.gait = gait
+    entry.perched = perched
+    entry.gifSet = gifSet
+    force ||=
+      quiet !== entry.quiet ||
+      hat !== entry.hat ||
+      dark !== entry.dark ||
+      p.sound !== entry.sound ||
+      p.eco !== entry.eco
+    entry.hat = hat
+    entry.dark = dark
+    entry.sound = p.sound
+    entry.eco = p.eco
+    entry.quiet = quiet
+    const { x, y, width, height } = a.body.b
+    const left = Math.round(x),
+      top = Math.round(y)
+    // At fractional DPI, setPosition can reuse an outward-rounded native size
+    // on every move. Keep the window and the hit test on the same DIP bounds.
+    if (!last || left !== last.x || top !== last.y || width !== last.width || height !== last.height) {
+      entry.last = { x: left, y: top, width, height }
+      win.setBounds(entry.last)
+    }
+    // Only the text-free walking sprite has a facing. Never mirror a GIF
+    // with lettering, a device, or an asymmetric prop.
+    const walking = !gifSet && a.view.id === 'roam'
+    const m = a.body.motion
+    const direction = walking ? Math.sign(m?.type === 'walk' ? m.x - x : left - (last?.x ?? left)) : 0
+    const facing = walking ? direction || entry.facing || 1 : 1
+    const still = !!(calm || p.eco || p.paused)
+    const impact = a.touchdown && entry.contact !== a.touchdownAt ? a.touchdown : 0
+    if (impact) entry.contact = a.touchdownAt
+    force ||= entry.facing !== facing || entry.still !== still || !!impact
+    entry.facing = facing
+    entry.still = still
+    const layout = spriteBox(a.body)
+    const changed = layout.size !== entry.layout?.size || layout.top !== entry.layout.top
+    entry.layout = layout
+    if (!force && !changed && entry.view === a.view) return
+    entry.view = a.view
+    const key = JSON.stringify(a.view)
+    if (!force && !changed && entry.key === key) return
+    entry.key = key
+    const view = describe(a)
+    const custom = gifSet && this.gifs?.resolve(gifSet, view, (entry.choices ??= {}))
+    entry.gifKey = custom?.key
+    const old = entry.art
+    entry.gifSlot = custom?.slot
+    const art = (entry.art = custom && gifBox(layout.size, custom.aspect, perched, gifScale))
+    entry.hitBox = custom && fitInk(art, custom.ink)
+    if (custom) {
+      view.asset = custom.url
+      view.custom = true
+      view.art = art
+      view.hitBox = entry.hitBox
+      if (!custom.ink) view.measure = custom.key
+      if (view.id === 'roam') view.gait = gait
+    }
+    const bubble = !!a.view.text && !quiet && layout.top >= 60
+    const resized = old?.width !== art?.width || old?.height !== art?.height || old?.top !== art?.top
+    if (
+      process.platform === 'linux' &&
+      (changed || resized || bubble !== entry.bubble || width !== last?.width)
+    ) {
+      entry.bubble = bubble
+      const { size, top } = layout
+      const regions = [
+        {
+          x: Math.floor((width - (art?.width ?? size)) / 2),
+          y: top + (art?.top ?? 0),
+          width: art?.width ?? size,
+          height: art?.height ?? size,
+        },
+      ]
+      if (bubble) regions.push({ x: 0, y: 0, width, height: 65 })
+      win.setShape(regions)
+    }
+    win.webContents.send('state', {
+      layout,
+      facing,
+      impact,
+      still,
+      member: a.id,
+      prefs: { hat: a.life.prefs.hat, sound: p.sound, quiet, eco: p.eco },
+      view,
+    })
+  }
+  look({ x, y }, now, enabled, stroke) {
+    for (const [a, entry] of this.entries) {
+      if (a.drag || !entry.ready || entry.pass || !entry.layout) continue
+      const { win } = entry,
+        b = a.body.b
+      const art = entry.hitBox ?? entry.art
+      const { size, top } = entry.layout,
+        dx = x - b.x - b.width / 2 - (art?.offset || 0),
+        dy = y - b.y - top - (art ? art.top + art.height / 2 : size * 0.68) + (a.view.lift || 0)
+      const hit = art
+        ? Math.abs(dx) < art.width / 2 && Math.abs(dy) < art.height / 2
+        : Math.abs(dx) < size * 0.39 && dy > -size * 0.43 && dy < size * 0.29
+      if (process.platform !== 'linux' && entry.ignore === hit) {
+        entry.ignore = !hit
+        win.setIgnoreMouseEvents(entry.ignore, { forward: true })
+      }
+      if (hit && a.body.motion?.type === 'walk' && !a.duet && !a.body.motion.purpose) {
+        a.body.motion = null
+        a.life.routine = null
+      }
+      if (enabled && !a.duet && !a.life.asleep && !a.body.motion && !a.life.sessions.size) {
+        const level = art
+          ? entry.strokes.sample((dx / art.width) * size, (dy / art.height) * size, size, now)
+          : entry.strokes.sample(dx, dy, size, now)
+        if (level) stroke(a, level)
+      }
+      // Hit testing and strokes stay active for GIFs. Only idle SVG eyes
+      // can actually consume a gaze update.
+      if (entry.view.id !== 'idle' || entry.still || art) continue
+      const watching = Math.abs(dx) < size * 3.8 && Math.abs(dy) < size * 3
+      const ex = watching ? Math.round(Math.tanh(dx / size) * 8) : 0,
+        ey = watching ? Math.round(Math.tanh(dy / size) * 6) : 0
+      if (ex !== entry.ex || ey !== entry.ey) {
+        entry.ex = ex
+        entry.ey = ey
+        win.webContents.send('look', ex, ey, hit)
+      }
+    }
+  }
+}

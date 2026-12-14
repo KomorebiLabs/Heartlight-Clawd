@@ -1,0 +1,725 @@
+import { field, platforms, avoid } from './room.mjs'
+import { visit, outing, checkVisits, sit, settle } from './visits.mjs'
+import { exposed, explore, transit, collide } from './explore.mjs'
+import { followLedge, windowPose } from './window-motion.mjs'
+import { sampleDrag } from './pointer.mjs'
+import { Presence, quietViews } from './presence.mjs'
+import { Life, menu } from './life.mjs'
+import { Journal } from './journal.mjs'
+import { Rotation } from './rotation.mjs'
+import { gatherings } from './gatherings.mjs'
+import { Social } from './social.mjs'
+import { Body, ledgeFor, lane, release, landingSpot, yieldSpace } from './physics.mjs'
+import { petBounds, anchor, clamp, fit } from './geometry.mjs'
+import drag from '../vendor/drag.cjs'
+
+export const counts = [1, 2, 3, 4, 5]
+const styles = [
+  ['Clawd', ''],
+  ['栗子', 'party-hat'],
+  ['团子', 'halo'],
+  ['可可', 'wizard-hat'],
+  ['布丁', 'cowboy-hat'],
+]
+const personal = [
+  'name',
+  'hat',
+  'position',
+  'bond',
+  'met',
+  'nap',
+  'plan',
+  'trait',
+  'memory',
+  'gifSet',
+  'gifScale',
+  'gait',
+]
+const profile = (p) => Object.fromEntries(personal.map((k) => [k, p[k]]))
+function rememberView(a) {
+  const { id } = a.view
+  if (a.lastShown === id) return
+  a.lastShown = id
+  if (a.life.items.has(id)) a.life.mind.seenAction(id)
+}
+
+function finishToss(a, now, placed) {
+  const gentle = a.toss === 'emo_relieved'
+  const text = gentle ? (placed ? '轻轻落地。' : '稳稳落地。') : '转晕了…'
+  a.life.show(a.toss, text, now, placed ? 3000 : 3300)
+  // A placement already has its own settling motion. Don't replay a tap jump.
+  a.life.reaction.landing = true
+  a.toss = null
+}
+
+// No Electron objects here. The same clock drives the real desktop and simulated tests.
+export class Company {
+  constructor(catalog, saved, areaAt, now, random = Math.random) {
+    const { companions = [], friendships, journal, remaining, routes = {}, ...main } = saved
+    if (!main.pace && main.size === 192) main.size = 112
+    this.profiles = [main, ...companions]
+    this.rotation = new Rotation(catalog, remaining, random, routes)
+    this.actors = []
+    this.random = random
+    this.areaAt = (pos) => field(areaAt(pos), this.prefs)
+    this.catalog = catalog
+    this.journal = new Journal(journal)
+    this.social = new Social(now, random, friendships, this.journal)
+    this.presence = new Presence()
+    this.last = now
+    this.setCount(counts.includes(main.count) ? main.count : 2, now)
+    const anniversary = new Date(this.prefs.met)
+    anniversary.setDate(anniversary.getDate() + 6)
+    this.anniversary = this.journal.data.stamps.week ? Infinity : anniversary.setHours(0, 0, 0, 0)
+  }
+  get prefs() {
+    return this.actors[0].life.prefs
+  }
+  snapshot() {
+    for (const a of this.actors) {
+      a.life.prefs.position = a.home ?? anchor(a.body.b)
+      a.life.mind.m.seen = this.last
+      this.profiles[a.id] = profile(a.life.prefs)
+    }
+    return {
+      ...this.prefs,
+      companions: this.profiles.slice(1),
+      friendships: this.social.friends.records,
+      journal: this.journal.data,
+      remaining: [...this.rotation.left],
+      routes: this.rotation.routes,
+    }
+  }
+  setCount(n, now) {
+    this.unpark()
+    this.social.stop(now)
+    if (this.actors.length) this.snapshot()
+    this.pending = null
+    this.actors.splice(n)
+    this.count = n
+    for (const id of Object.keys(this.rotation.routes)) if (+id >= n) delete this.rotation.routes[id]
+    while (this.actors.length < n) {
+      const id = this.actors.length
+      const [name, hat] = styles[id]
+      const life = new Life(
+        this.catalog,
+        { name, hat, ...this.profiles[id] },
+        this.random,
+        now,
+        this.rotation,
+      )
+      life.member = id
+      const a = { id, life }
+      life.onStory = (beat, at) => this.journal.story(at, a, beat)
+      this.actors.push(a)
+      this.place(a, life.prefs.position)
+      if (!life.prefs.nap && !life.prefs.focusEnd) {
+        life.show(
+          id ? 'emo_high_five' : 'emo_nihao',
+          id ? '' : life.mind.absent > 86400000 ? '好久不见，想你啦。' : life.prefs.owner + '，我来啦！',
+          now,
+          3800 + id * 450,
+        )
+        life.next = now + 6500 + id * 2200
+      }
+    }
+    this.prefs.count = n
+    this.sync()
+    if (this.prefs.gravity) for (const a of this.actors) this.spread(a)
+  }
+  sync() {
+    const p = this.prefs
+    for (const { life } of this.actors.slice(1)) {
+      for (const key of ['favorites', 'autoSleep', 'roam', 'mini', 'size', 'dark', 'pace', 'activityLevel'])
+        life.prefs[key] = p[key]
+    }
+  }
+  place(a, position) {
+    const area = this.areaAt(position)
+    const p = this.prefs
+    const b = petBounds({ ...p, position }, area)
+    if (!position) {
+      const gap = Math.min(b.height - 64 + 8, Math.floor((b.x - area.x) / Math.max(1, this.count - 1)))
+      b.x -= a.id * gap
+      b.y = area.y + area.height - b.height
+    }
+    a.body = new Body(b, area)
+    a.body.bars = platforms(a.body)
+    this.updateLedges(a)
+    avoid(a.body)
+    a.drag = null
+    a.life.routine = null
+    if (p.gravity && position) a.body.fall()
+  }
+  layout(reset, now) {
+    this.unpark()
+    this.pending = null
+    this.social.stop(now)
+    for (const a of this.actors) this.place(a, reset ? null : anchor(a.body.b))
+    if (this.prefs.gravity) for (const a of this.actors) this.spread(a)
+    this.offered = null
+  }
+  // Corner seats are temporary. Never replace saved positions with a focus layout.
+  unpark() {
+    for (const a of this.actors)
+      if (a.home) {
+        const routine = a.life.routine
+        this.place(a, a.home)
+        if (routine?.theme) a.life.routine = routine
+        a.home = null
+      }
+  }
+  park() {
+    const seats = new Map()
+    for (const a of this.actors) {
+      const { area, b } = a.body
+      const key = area.x + ',' + area.y
+      const i = seats.get(key) || 0
+      seats.set(key, i + 1)
+      if (a.drag || a.home) continue
+      a.home = anchor(b)
+      a.body.free()
+      a.body.parked = true
+      const shift = Math.floor(i / 2) * 93
+      b.x = area.x + (i % 2 ? shift : area.width - b.width - shift)
+      b.y = a.body.floor
+    }
+  }
+  adjust(now, hidden) {
+    const state = this.presence,
+      p = this.prefs
+    const previous = state.state
+    const changed = state.update(p, now, this.fullscreen && !this.revealUntilExit)
+    if (changed && ['study', 'night', 'focus'].includes(state.state))
+      for (const a of this.actors) a.life.mind.work(now)
+    if (changed && previous === 'play')
+      for (const a of this.actors) {
+        if (a.body.motion?.purpose === 'cursor') a.body.motion = null
+      }
+    if (changed && state.calm) {
+      this.pending = null
+      this.social.stop(now)
+      for (const a of this.actors) {
+        a.gripUntil = 0
+        if (a.body.motion?.panic || ['visit', 'travel', 'climb', 'hop'].includes(a.body.motion?.type))
+          a.body.fall()
+        if (a.body.motion?.type === 'walk') a.body.motion = null
+        if (!a.life.routine?.theme || !['pause', 'present'].includes(state.state)) a.life.routine = null
+        a.life.reaction = null
+      }
+    }
+    if (state.parked) {
+      if (this.actors.some((a) => !a.home && !a.drag)) this.park()
+    } else if (changed) this.unpark()
+    if (hidden || !changed) return
+    if (
+      ['study', 'read'].includes(previous) &&
+      ['free', 'away'].includes(state.state) &&
+      (this.actors.length === 1 || state.state === 'free' || previous === 'read')
+    ) {
+      const lead = this.actors[0].life
+      if (!lead.prefs.nap && !lead.prefs.plan) lead.show('stretch_tall', '收工，伸伸腰！', now, 6000)
+    }
+    if (state.state === 'away') {
+      this.partyAt = now
+      if (previous === 'read' || previous === 'study') {
+        for (const a of this.actors)
+          if (!a.life.prefs.plan && !a.life.prefs.nap && !a.life.sessions.size)
+            a.life.mind.remember('一起收工', now)
+      }
+    }
+    if (state.state === 'welcome') {
+      const host = this.actors.find((a) => !a.drag && !a.life.prefs.nap && !a.life.sessions.size)
+      if (host && !this.social.pair) host.life.show('emo_nihao', '欢迎回来！', now, 4200)
+    }
+  }
+  assign(a, plan, now) {
+    if (a.duet) this.social.stop(now)
+    this.pending = null
+    const { life, body } = a
+    if (body.motion?.type === 'walk') body.motion = null
+    if (body.motion?.type === 'visit') body.fall()
+    const interest = { read_glasses: 'shy', idle: 'lazy', desk_typing: 'scholar', code_coffee: 'foodie' }[
+      plan
+    ]
+    if (interest && life.prefs.plan !== plan) life.mind.learn(interest)
+    life.prefs.plan = plan
+    life.prefs.nap = false
+    life.routine = life.reaction = null
+    if (plan) delete this.rotation.routes[a.id]
+    life.next = now + 3000
+  }
+  activity(a, kind, now) {
+    const p = this.prefs
+    if (kind === 'stop') {
+      this.pending = null
+      this.social.stop(now)
+      return
+    }
+    if (
+      this.presence.parked ||
+      p.paused ||
+      (this.presence.calm && (p.mode !== 'auto' || p.calendar.length))
+    )
+      return '先结束专注或切换到自由生活。'
+    this.pending = null
+    this.social.stop(now)
+    if (kind === 'queue' && (!p.roam || p.mini)) return '请开启散步并退出迷你模式。'
+    if (!this.social.gather(kind, this.actors, p, now, a, true)) {
+      if (Object.hasOwn(gatherings, kind) && this.descend(now, a)) {
+        this.pending = { a, kind, until: now + 3000 }
+        this.presence.playUntil = now + 30000
+        return
+      }
+      return '叫醒伙伴，等大家在同一屏落稳再试。'
+    }
+    this.presence.playUntil = now + 30000
+  }
+  interact(a, name, value, now) {
+    if (name === 'invite' && Number.isInteger(value)) {
+      if (this.presence.calm || this.prefs.paused) return '请先切换到自由生活。'
+      const target = this.actors[value]
+      if (!target || target === a || !this.social.invite(this.actors, this.prefs, now, a, target))
+        return '请让两只都醒着，在同一屏的同一层落稳。'
+      this.pending = null
+      return
+    }
+    this.pending = null
+    if (a.duet || name === 'focus' || name === 'invite') this.social.stop(now)
+    if (a.body.motion?.type === 'walk') a.body.motion = null
+    if (['visit', 'hop', 'climb'].includes(a.body.motion?.type)) a.body.fall()
+    if (name === 'invite') {
+      if (this.presence.calm) return '请先切换到自由生活。'
+      if (this.social.invite(this.actors, this.prefs, now, a)) return
+      if (this.descend(now, a)) {
+        this.pending = { a, until: now + 3000 }
+        return
+      }
+      if (this.actors.length > 1) {
+        a.life.show('emo_nihao', '一会儿再一起玩。', now, 2400)
+        return
+      }
+      name = 'surprise'
+    }
+    const result = a.life.interact(name, value, now)
+    if (name === 'feed') {
+      const snack = a.life.reaction.id
+      this.journal.add(now, [a], '尝了' + menu[snack], a.life.reaction.text, snack, 'snack')
+      if (!this.presence.calm) this.social.smellSnack(this.actors, this.prefs, now, a)
+    }
+    if (name === 'stroke')
+      this.journal.add(now, [a], '摸摸头', '被你摸得冒出了小爱心。', 'emo_lovestruck', 'love')
+    if (!this.presence.calm && (name === 'tap' || name === 'stroke')) {
+      if (now < a.waitForPat) {
+        a.waitForPat = 0
+        a.life.show('emo_lovestruck', '嘿嘿，也有我的份。', now, 3800)
+        a.life.reaction.hearts = true
+      } else if (name === 'stroke' || a.life.taps === 3)
+        this.social.attention(this.actors, this.prefs, now, a)
+    }
+    if (a.life.prefs.nap) delete this.rotation.routes[a.id]
+    return result
+  }
+  gesture(a, kind, cursor, now, grip) {
+    const body = a.body
+    if (kind === 'cancel') {
+      if (a.drag) {
+        a.drag = a.toss = null
+        if (this.prefs.gravity) body.fall()
+      }
+      return
+    }
+    if (kind === 'start') {
+      this.pending = null
+      a.skipLedge = 0
+      a.gripUntil = 0
+      a.toss = null
+      if (a.duet) this.social.stop(now)
+      a.hugUntil = 0
+      body.seat = null
+      a.life.routine = null
+      body.free()
+      if (a.home) {
+        a.home = null
+        body.parked = false
+        this.updateLedges(a)
+      }
+      const b = body.b
+      const size = b.height - 64
+      const origin = grip
+        ? { x: b.x + b.width / 2 + (grip.x - 0.5) * size, y: b.y + 64 + grip.y * size }
+        : cursor
+      a.drag = {
+        grip,
+        snapshot: drag.createDragSnapshot(origin, b, b),
+        samples: [{ ...cursor, t: now }],
+      }
+    }
+    if (a.drag) {
+      const area = body.area
+      if (
+        cursor.x < area.x ||
+        cursor.x >= area.x + area.width ||
+        cursor.y < area.y ||
+        cursor.y >= area.y + area.height
+      ) {
+        const next = this.areaAt({ cx: cursor.x, bottom: cursor.y + 1 })
+        if (next.id !== area.id || next.x !== area.x || next.y !== area.y) {
+          body.area = next
+          body.bars = platforms(body)
+          this.updateLedges(a)
+        }
+      }
+      body.b = drag.computeAnchoredDragBounds(a.drag.snapshot, cursor, (...args) => fit(body.area, ...args))
+      if (kind === 'start') return
+      const samples = a.drag.samples
+      if (kind === 'move') {
+        sampleDrag(a.drag, cursor, now)
+      } else {
+        const last = samples.at(-1)
+        if (now - last.t <= 80 && (cursor.x !== last.x || cursor.y !== last.y))
+          samples.push({ ...cursor, t: now })
+        const { vx, vy } = release(samples, now)
+        a.toss = a.drag.shaken ? 'dizzy' : Math.hypot(vx, vy) > 750 ? 'emo_dizzy' : 'emo_relieved'
+        a.drag = null
+        a.manualUntil = now + 12000
+        if (this.prefs.gravity) body.drop(vx, vy, now)
+        if (body.support) a.perchedAt = now
+        if (!body.motion) {
+          if (this.prefs.gravity) this.spread(a)
+          finishToss(a, now, true)
+        }
+      }
+    }
+  }
+  updateLedges(a) {
+    const active = this.prefs.perch && !a.body.parked && this.prefs.gravity
+    a.ledges = active && this.windows ? exposed(this.windows, a.body) : []
+    a.body.windows = a.ledges
+    a.ledge = a.ledges[0]
+  }
+  // An active window is offered once after it settles. Changing focus does not
+  // continuously drag the whole group across the user's work.
+  surface(rect, now, others = [], status, scannedAt = now) {
+    const previousSample = this.surfaceAt ?? now
+    const previousScan = this.scannedAt ?? previousSample
+    const previousWindow = this.rect?.id
+    this.surfaceAt = now
+    this.scannedAt = scannedAt
+    this.rect = rect
+    const sample = rect && [rect.id, rect.x, rect.y, rect.width, rect.height, rect.maximized].join()
+    if (sample !== this.sample) {
+      this.sample = sample
+      this.stable = now
+    }
+    const windows = rect ? [rect, ...others.filter((o) => o.id !== rect.id)] : others
+    const key = JSON.stringify(windows)
+    if (this.windowKey === key) return
+    this.windowKey = key
+    this.windows = windows
+    for (const a of this.actors) {
+      this.updateLedges(a)
+      // A cached background window can be much older than the foreground sample.
+      const sampled = a.body.support?.id === previousWindow ? previousSample : previousScan
+      followLedge(this, a, now, sampled, status)
+    }
+    if (!rect) this.offered = null
+  }
+  offer(now) {
+    const p = this.prefs
+    if (
+      !this.rect ||
+      !p.gravity ||
+      !p.perch ||
+      !p.roam ||
+      p.mini ||
+      p.focusEnd ||
+      now - this.stable < 950 ||
+      now < this.retry
+    )
+      return
+    for (const a of this.actors) {
+      const { body, life, ledge } = a
+      if (!ledge || body.seat || (life.routine?.theme && life.routine.until > now)) continue
+      const key = ledge.id + ':' + ledge.kind
+      if (this.offered === key) return
+      if (
+        a.drag ||
+        a.duet ||
+        body.motion ||
+        life.prefs.nap ||
+        life.prefs.plan ||
+        life.asleep ||
+        life.sessions.size ||
+        life.reaction?.until > now ||
+        now < a.manualUntil
+      )
+        continue
+      const mid = (ledge.min + ledge.max) / 2
+      const x = landingSpot(a, this.actors, ledge, body.b.x > mid ? ledge.max : ledge.min, ledge.y)
+      if (x === undefined) continue
+      this.offered = key
+      this.retry = now + 10000
+      life.routine = null
+      body.jump(ledge, x, now)
+      return
+    }
+  }
+  // If two pets land at the same spot, make room on their shared surface.
+  spread(a) {
+    const body = a.body
+    body.b.x = landingSpot(a, this.actors, body.range, body.b.x, body.b.y) ?? body.b.x
+  }
+  descend(now, host = null) {
+    if (!this.prefs.gravity || this.actors.length < 2 || this.prefs.focusEnd) return false
+    const a = this.actors.find(
+      (a) =>
+        a.body.support &&
+        a.body.b.y < a.body.floor - 24 &&
+        (host || !a.life.routine?.theme || a.life.routine.until <= now) &&
+        !a.drag &&
+        !a.life.asleep &&
+        (host || !a.life.prefs.plan) &&
+        !a.life.sessions.size &&
+        (host || now - a.perchedAt > 20000),
+    )
+    if (!a) return false
+    const mate = this.actors.find(
+      (m) =>
+        m !== a &&
+        (!host || host === a || host === m) &&
+        !m.drag &&
+        !m.life.asleep &&
+        !m.life.sessions.size &&
+        m.body.area.x === a.body.area.x &&
+        m.body.area.y === a.body.area.y &&
+        m.body.b.y === m.body.floor,
+    )
+    if (!mate) return false
+    a.skipLedge = now + 1600
+    a.body.fall(0, -160)
+    this.social.next = now + 2700
+    return true
+  }
+  walk(a) {
+    let { min, max } = lane(
+      a.body,
+      this.actors.map((a) => a.body),
+    )
+    if (a.ledge?.kind === 'fullscreen') {
+      const edge = a.body.area.x,
+        span = a.body.area.width - a.body.b.width
+      if (a.body.b.x < edge + span * 0.5) max = Math.min(max, edge + span * 0.24)
+      else min = Math.max(min, edge + span * 0.76)
+      if (min > max) {
+        a.life.routine = null
+        return
+      }
+    }
+    const { x } = a.body.b
+    const trait = a.life.mind.trait
+    const friend =
+      this.prefs.social &&
+      !(this.last < a.socialAfter) &&
+      (trait === 'clingy' || a.life.mind.m.social > 60) &&
+      this.social.friends.companion(a, this.actors)
+    const seek =
+      friend &&
+      !friend.drag &&
+      !friend.duet &&
+      !friend.life.asleep &&
+      !friend.life.prefs.plan &&
+      !friend.life.sessions.size &&
+      !(this.last < friend.socialAfter) &&
+      a.body.area.id === friend.body.area.id &&
+      Math.abs(a.body.b.y - friend.body.b.y) < 24 &&
+      Math.abs(friend.body.b.x - x) > (a.body.b.height - 64) * 1.5
+    const direction = seek
+      ? Math.sign(friend.body.b.x - x)
+      : x - min < 100
+        ? 1
+        : max - x < 100
+          ? -1
+          : this.random() < 0.5
+            ? 1
+            : -1
+    const target = clamp(
+      x + direction * (130 + this.random() * 160) * Math.sqrt(this.prefs.activityLevel / 2),
+      min,
+      max,
+    )
+    if (Math.abs(target - x) < 15) {
+      a.life.routine = null
+      return
+    }
+    const sleepingNearby = this.actors.some(
+      (m) =>
+        m !== a &&
+        m.life.asleep &&
+        Math.abs(m.body.b.x - x) < 340 &&
+        Math.abs(m.body.b.y - a.body.b.y) < 160,
+    )
+    a.body.walk(target, sleepingNearby ? 42 : trait === 'lazy' ? 52 : trait === 'imp' ? 112 : 85)
+  }
+  tick(now, hidden = false) {
+    const elapsed = now - this.last
+    const dt = Math.min(0.05, elapsed / 1000)
+    this.last = now
+    const p = this.prefs
+    if (now >= this.anniversary) {
+      this.journal.add(now, [], '相遇一周', '已经和你一起走过了七个日历日。', 'life_photo_polaroid', 'week')
+      this.anniversary = Infinity
+    }
+    const completingFocus = p.focusEnd && now >= p.focusEnd
+    // A window, companion or mode change may take over on the exact tick
+    // an episode ends. Credit the last beat before any of them claim it.
+    for (const { life } of this.actors) {
+      // Time spent hidden belongs to neither the current GIF nor the next
+      // episode. Timers such as the user's focus clock still run normally.
+      if (this.suspended && life.routine?.theme) {
+        life.routine.until += elapsed
+        life.next += elapsed
+      }
+      if (life.routine?.theme && !life.routine.more) life.settleStory(now)
+    }
+    this.adjust(now, hidden)
+    const calm = this.presence.calm
+    hidden ||= this.presence.state === 'present'
+    this.suspended = hidden || this.presence.state === 'pause'
+    checkVisits(this, now, hidden)
+    if (hidden || p.pass) for (const a of this.actors) if (a.drag) this.gesture(a, 'cancel')
+    if (p.pass || calm || this.presence.state !== 'play')
+      for (const a of this.actors)
+        if (a.hugUntil) {
+          a.hugUntil = 0
+          if (!a.home) a.body.fall()
+        }
+    if (hidden) {
+      this.pending = null
+      this.social.stop(now)
+    } else if (!calm && !this.pending) {
+      if (p.social && this.presence.state === 'away' && now >= this.partyAt && !this.social.pair) {
+        const host = this.actors.find(
+          (a) => !a.life.asleep && !a.life.prefs.plan && !a.drag && !a.life.sessions.size,
+        )
+        const started = host && this.social.gather('party', this.actors, p, now, host)
+        this.partyAt = now + (started ? 150000 : 8000)
+      }
+      this.social.respond(this.actors, p, now)
+      if (p.decor && p.roam && !p.mini && p.gravity && !this.social.pair)
+        for (const a of this.actors) visit(a, this, now)
+      if (this.presence.state === 'play' || p.explore) explore(this, now)
+      else this.offer(now)
+    }
+    const date = new Date(now)
+    for (const a of this.actors) {
+      const { life, body } = a
+      const motion = body.motion
+      const target = motion?.id
+        ? body.bars.find((l) => l.id === motion.id) || a.ledges.find((l) => l.id === motion.id)
+        : a.ledge
+      let event
+      a.touchdown = 0
+      if (!hidden && !p.paused) {
+        if (motion?.type === 'walk' && !a.duet && this.actors.length > 1) yieldSpace(a, this.actors)
+        if (motion?.type === 'visit') a.outing = outing(body, now)
+        else if (motion?.type === 'seat') settle(body, now)
+        else if (['climb', 'travel'].includes(motion?.type)) {
+          event = transit(body, now, target)
+          if (event === 'land') {
+            body.bars = platforms(body)
+            this.updateLedges(a)
+          }
+        } else event = body.advance(dt, now, now < a.skipLedge ? false : target)
+      }
+      if (event === 'perch') a.perchedAt = now
+      if (event === 'land' || event === 'perch' || event === 'bounce') {
+        a.touchdown = motion.impact ?? 360
+        a.touchdownAt = now
+      }
+      if (event === 'land' || event === 'perch') this.spread(a)
+      if (event === 'stop' && life.routine?.id === 'roam') life.routine = null
+      if (event === 'perch' || event === 'land') {
+        if (a.toss) finishToss(a, now, false)
+        else if (!life.prefs.nap && !life.sessions.size && !p.focusEnd && !(life.reaction?.until > now)) {
+          if (event === 'land') life.show('idle', '着陆！', now, 1400)
+          else if (body.support.kind === 'fullscreen') life.show('read_glasses', '', now, 7000)
+          else life.show('idle', '这里视野真好。', now, 3000)
+        }
+      }
+      const view = life.visual(now, {
+        date,
+        hidden,
+        dragging: !!a.drag,
+        companion:
+          life.prefs.plan && !this.presence.parked
+            ? quietViews[life.prefs.plan]
+            : this.presence.view(a.id, now),
+        resting: !!body.motion?.purpose || !!a.duet || (!!body.motion && body.motion.type !== 'walk'),
+      })
+      a.view = view
+      if (a.drag?.grip) view.grip = a.drag.grip
+      if (!hidden && p.decor && !p.paused) sit(a, this, this.presence.state, now)
+      if (body.motion?.type === 'seat') a.view = { id: 'roam', text: '' }
+      if (body.motion?.type !== 'travel' && !a.drag) avoid(body)
+      if (body.motion?.type === 'walk' && !a.duet && !body.motion.purpose && view.id !== 'roam')
+        body.motion = null
+    }
+    if (completingFocus)
+      this.journal.add(
+        now,
+        this.actors,
+        '专注完成',
+        '陪你走完了一轮专注，伸个懒腰吧。',
+        'dev_pomodoro',
+        'focus',
+      )
+    if (hidden) return
+    if (calm) {
+      for (const a of this.actors) rememberView(a)
+      return
+    }
+    if (p.gravity && this.actors.length > 1) collide(this.actors)
+    this.social.advance(now, p)
+    this.social.observe(this.actors, p, now)
+    if (this.pending) {
+      const { a, kind, until } = this.pending
+      if (
+        now > until ||
+        (kind
+          ? this.social.gather(kind, this.actors, p, now, a, true)
+          : this.social.invite(this.actors, p, now, a))
+      )
+        this.pending = null
+    } else if (this.actors.length > 1 && !this.social.pair && p.social && now >= this.social.next) {
+      if (!this.social.invite(this.actors, p, now) && p.roam && !p.mini) this.descend(now)
+    }
+    for (const a of this.actors) {
+      const edgePose = windowPose(a, now)
+      if (a.duet) a.view = a.duet
+      else if (a.body.motion?.type === 'visit') a.view = a.outing
+      else if (edgePose) a.view = edgePose
+      else if (a.body.motion?.type === 'travel') a.view = { id: 'roam', text: '' }
+      else if (a.body.motion?.purpose === 'cursor') a.view = { id: 'roam', text: '' }
+      else if (
+        a.view.id === 'idle' &&
+        !a.body.motion &&
+        !a.life.prefs.plan &&
+        !a.drag &&
+        !p.pass &&
+        !p.quiet &&
+        now > a.life.mind.nextPat
+      ) {
+        const mind = a.life.mind
+        if (mind.trait === 'clingy' || mind.m.attachment > 45 || mind.m.social > 78) {
+          a.life.show('emo_pretty_please', '可以摸摸我吗？', now, 6800)
+          a.view = a.life.reaction
+        }
+        mind.nextPat = now + 240000
+      } else if (a.body.motion?.type === 'air' || a.body.motion?.type === 'hop')
+        a.view = { id: 'drag', text: '', edgeAction: a.body.motion.type === 'hop' ? 'jump' : undefined }
+      else if (a.view.id === 'roam' && !a.body.motion) this.walk(a)
+      rememberView(a)
+    }
+  }
+}

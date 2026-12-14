@@ -1,0 +1,792 @@
+import { pointer } from './pointer.mjs'
+import { visit, movingVisit } from './visits.mjs'
+import { furniture } from './room.mjs'
+import { traits } from './temper.mjs'
+import { DecorWindows } from './decor-windows.mjs'
+import { shortcuts, loginSetting, backup } from './desktop.mjs'
+import { switches, allowed, delays } from './preferences.mjs'
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  screen,
+  powerMonitor,
+  ipcMain,
+  dialog,
+  clipboard,
+  nativeImage,
+} from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Company, counts } from './company.mjs'
+import { PetWindows, describe } from './pet-windows.mjs'
+import { GifLibrary } from './gif-library.mjs'
+import { gifSlots, gaits } from './gif-slots.mjs'
+import { ToyWindow } from './toy-window.mjs'
+import { modes, plans } from './presence.mjs'
+import { toys } from './playground.mjs'
+import { gatherings } from './gatherings.mjs'
+import { coversDisplay, windowReader } from './windows.mjs'
+import { hats, snacks } from './life.mjs'
+import { panelPosition } from './geometry.mjs'
+import { integration } from './claude.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const src = path.join(root, 'src')
+const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/catalog.json')))
+const data = app.getPath('userData')
+const file = path.join(data, 'home.json')
+let company, panel, tray, claude, saveTimer, frameTimer, readWindow
+let hiddenSince,
+  lastTick = 0
+let displays = [],
+  otherRects = [],
+  lastScan = 0,
+  lastDecor = 0,
+  lastInspect = 0,
+  inspect = false,
+  manualHidden = false,
+  restoreData,
+  login = false
+function monitors() {
+  displays = screen.getAllDisplays().map((d) => ({ ...d.workArea, id: String(d.id) }))
+}
+const decor = new DecorWindows(
+  (opts) => new BrowserWindow({ ...options, ...opts }),
+  path.join(src, 'decor.html'),
+)
+let selected = 0,
+  lastPanel = '',
+  lastSample = 0,
+  lastLook = 0,
+  lastIdle = 0,
+  lastFriend = 0,
+  lastJournal = 0
+const active = () => company.actors[selected]
+const options = {
+  show: false,
+  frame: false,
+  resizable: false,
+  maximizable: false,
+  icon: path.join(root, 'assets/256x256.png'),
+  webPreferences: {
+    preload: path.join(src, 'preload.cjs'),
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+  },
+}
+const areaAt = (x, y) => screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) }).workArea
+const areaOf = (b) => areaAt(b.x + b.width / 2, b.y + b.height / 2)
+
+function save() {
+  clearTimeout(saveTimer)
+  saveTimer = null
+  fs.writeFileSync(file + '.tmp', JSON.stringify(restoreData || company.snapshot()))
+  fs.renameSync(file + '.tmp', file)
+}
+function later() {
+  saveTimer ??= setTimeout(save, 450)
+}
+const pets = new PetWindows((opts) => new BrowserWindow(opts), path.join(src, 'pet.html'), options)
+const gifs = new GifLibrary(data)
+pets.gifs = gifs
+pets.onLost = () => {
+  for (const a of company.actors) if (a.drag) company.gesture(a, 'cancel')
+}
+
+const toy = new ToyWindow((opts) => new BrowserWindow({ ...options, ...opts }), path.join(src, 'toy.html'))
+
+function refresh(force = false, readyActor) {
+  const now = Date.now()
+  lastTick = now
+  const p = company.prefs
+  const previous = p.focusEnd
+  const remaining = company.rotation.left.size
+  if (!manualHidden && p.mode === 'auto' && now - lastIdle >= 2000) {
+    lastIdle = now
+    company.presence.sample(now, powerMonitor.getSystemIdleTime(), p.awayAfter)
+  }
+  const follow = p.perch && p.gravity && !company.presence.parked && !p.paused
+  if (
+    !manualHidden &&
+    p.mode !== 'present' &&
+    readWindow &&
+    (follow || p.fullQuiet) &&
+    now - lastSample >= (follow ? (p.eco ? 340 : 140) : 600)
+  ) {
+    lastSample = now
+    const rect = readWindow()
+    company.fullscreen =
+      !!rect && p.fullQuiet && coversDisplay(rect, screen.getDisplayMatching(rect).bounds)
+    if (!company.fullscreen) company.revealUntilExit = false
+    const multi = follow && !company.presence.calm && (p.explore || company.presence.state === 'play')
+    if (multi && (rect?.id !== company.rect?.id || now - lastScan >= (p.eco ? 2400 : 900))) {
+      lastScan = now
+      try {
+        otherRects = readWindow.list()
+      } catch (e) {
+        console.warn('多窗口感知暂停', e.message)
+        otherRects = []
+        readWindow.list = () => []
+      }
+    }
+    company.surface(
+      follow ? rect : null,
+      now,
+      multi ? otherRects : [],
+      multi ? readWindow.status : undefined,
+      multi ? lastScan : now,
+    )
+  }
+  company.tick(now, manualHidden)
+  const hide = manualHidden || company.presence.state === 'present'
+  if (pets.hidden !== hide) {
+    if (!hide) pets.reconcile(company.actors, p)
+    pets.show(!hide)
+    if (hide) {
+      hiddenSince = now
+      panel?.hide()
+    }
+    force = true
+  }
+  // A brief fullscreen switch should be instant. Longer breaks can release
+  // the GIF decoders and entire renderer processes without losing any actors.
+  if (hide && pets.entries.size && now - hiddenSince >= 10000) pets.reconcile([], p)
+  if (previous && !p.focusEnd) {
+    if (!p.quiet && !company.presence.parked && process.platform === 'win32')
+      tray.displayBalloon({ title: p.name, content: '专注完成，起来活动一下吧。', silent: true })
+    later()
+  }
+  const { social, presence } = company
+  if (
+    remaining !== company.rotation.left.size ||
+    social.change !== lastFriend ||
+    lastJournal !== company.journal.revision
+  )
+    later()
+  lastJournal = company.journal.revision
+  lastFriend = social.change
+  if (!hide)
+    for (const a of company.actors) pets.render(a, p, a === readyActor, presence.parked, presence.calm)
+  if (force || now - lastDecor > 1000 || presence.parked !== decor.parked) {
+    decor.parked = presence.parked
+    lastDecor = now
+    decor.render(displays, p, hide || presence.parked, company.actors)
+  }
+  toy.render(hide ? null : social.relay?.object, p.top, p.pass)
+  if (panel && !panel.isDestroyed() && (panel.isVisible() || force)) {
+    const a = active(),
+      personal = a.life.prefs
+    const key = JSON.stringify([
+      selected,
+      a.view,
+      a.life.asleep,
+      company.rotation.left.size,
+      presence.state,
+      social.kind,
+      social.request?.phase,
+      social.title,
+      !!social.pair,
+      social.change,
+      lastJournal,
+    ])
+    if (force || lastPanel !== key || (inspect && now - lastInspect > 900)) {
+      lastInspect = now
+      lastPanel = key
+      const prefs = {
+        ...p,
+        name: personal.name,
+        bond: personal.bond,
+        hat: personal.hat,
+        met: personal.met,
+        nap: personal.nap,
+        plan: personal.plan,
+        trait: personal.trait,
+        gifSet: personal.gifSet,
+        gifScale: personal.gifScale ?? 100,
+        gait: personal.gait ?? 'smooth',
+        memory: personal.memory,
+      }
+      const companion = social.friends.companion(a, company.actors)
+      panel.webContents.send('state', {
+        journalRevision: lastJournal,
+        gifCounts: personal.gifSet
+          ? Object.fromEntries(
+              Object.entries(personal.gifSet).map(([slot, value]) => [slot, gifs.available(value).length]),
+            )
+          : {},
+        playingGif: pets.entries.get(a)?.gifSlot,
+        nextMember: company.profiles[company.actors.length]?.name,
+        prefs,
+        displays,
+        login,
+        windows: process.platform === 'win32',
+        mind: {
+          trait: a.life.mind.trait,
+          want: a.life.mind.want,
+          motion: a.body.motion?.type,
+          surface: a.body.support?.kind,
+          x: Math.round(a.body.b.x),
+          y: Math.round(a.body.b.y),
+          next: Math.max(0, Math.ceil((a.life.next - now) / 1000)),
+          absent: a.life.mind.absent,
+        },
+        status: presence.state,
+        places: (a.body.area.objects || [])
+          .map((o, index) => ({ kind: o.kind, index }))
+          .filter((o) => o.kind in furniture),
+        sceneTitle: social.title,
+        invitation: social.request?.phase,
+        activity: social.kind || (social.pair ? 'invite' : ''),
+        friends: company.actors
+          .filter((m) => m !== a)
+          .map((m) => ({
+            id: m.id,
+            recent: social.friends.get(a, m)?.recent || [],
+            promise: social.friends.get(a, m)?.next || social.friends.get(a, m)?.sequel,
+            name: m.life.prefs.name,
+            label: social.friends.label(a, m),
+            familiar: companion === m,
+            times: social.friends.score(a, m),
+          })),
+        view: describe(a),
+        link: p.linked ? 'on' : 'off',
+        sleep: a.life.asleep,
+        selected,
+        names: company.actors.map((a) => a.life.prefs.name),
+        seen: catalog.length - company.rotation.left.size,
+        canPerch: !!readWindow,
+      })
+    }
+  }
+  trackCursor(now, true)
+}
+function trackCursor(now, moved) {
+  const { prefs: p, presence } = company
+  if (!pets.hidden && now - lastLook >= (p.eco ? 105 : 45)) {
+    lastLook = now
+    const point = screen.getCursorScreenPoint()
+    if (!moved && point.x === company.cursor?.x && point.y === company.cursor.y) return
+    pointer(company, point, now)
+    pets.look(point, now, p.strokes && !p.pass && !presence.parked, (a, level) => {
+      if (level === 'love') {
+        company.interact(a, 'stroke', null, now)
+        later()
+      } else {
+        a.life.show('idle', '', now, 1750)
+        a.life.reaction.squint = true
+      }
+    })
+  }
+}
+function frame() {
+  const now = Date.now(),
+    p = company.prefs
+  const moving = () =>
+    !pets.hidden &&
+    !p.paused &&
+    (company.social.relay ||
+      company.actors.some((a) =>
+        a.body.motion?.type === 'visit' ? movingVisit(a.body.motion, now) : a.body.motion || a.hugUntil,
+      ))
+  const follow = readWindow && p.perch && p.gravity && !company.presence.parked && !p.paused
+  const interval = follow ? (p.eco ? 340 : 140) : p.eco ? 650 : 400
+  // Keep hit testing responsive without running the whole world on every poll.
+  if (moving() || pets.hidden || now - lastTick >= interval) refresh()
+  else trackCursor(now, false)
+  const still = now - company.cursorSince > 1200 && !company.actors.some((a) => a.drag)
+  frameTimer = setTimeout(frame, delays(p, moving(), pets.hidden, still))
+}
+function openPanel() {
+  if (panel) {
+    panel.show()
+    panel.focus()
+    refresh(true)
+    return
+  }
+  const b = active().body.b,
+    area = areaOf(b)
+  const width = Math.min(448, area.width),
+    height = Math.min(626, area.height - 12)
+  const pos = panelPosition(
+    area,
+    b,
+    company.actors.map((a) => a.body.b),
+    width,
+    height,
+  )
+  panel = new BrowserWindow({
+    ...options,
+    width,
+    height,
+    ...pos,
+    backgroundColor: '#faf7f0',
+    title: '木漏日 · Clawd',
+  })
+  panel.setMenu(null)
+  panel.setAlwaysOnTop(company.prefs.top, 'pop-up-menu')
+  panel.once('ready-to-show', () => {
+    panel?.show()
+    refresh(true)
+  })
+  panel.on('closed', () => {
+    inspect = false
+    panel = null
+  })
+  panel.loadFile(path.join(src, 'home.html'))
+}
+function visible(show) {
+  manualHidden = !show
+  if (show && company.presence.state === 'present') {
+    company.prefs.mode = 'free'
+    if (company.fullscreen) company.revealUntilExit = true
+  }
+  refresh(true)
+}
+function change(key, value) {
+  const p = company.prefs,
+    a = active(),
+    now = Date.now()
+  if (key === 'gifScale' && Number.isInteger(value) && value >= 50 && value <= 100)
+    a.life.prefs.gifScale = value
+  else if (key === 'gait' && Object.hasOwn(gaits, value)) a.life.prefs.gait = value
+  else if (key === 'count' && counts.includes(value)) {
+    company.setCount(value, now)
+    selected = Math.min(selected, value - 1)
+    if (!pets.hidden || pets.entries.size) pets.reconcile(company.actors, p)
+  } else if (switches.includes(key)) {
+    if (key === 'shortcuts' && !shortcuts(!!value, action, () => visible(pets.hidden)))
+      return '快捷键已被占用，未启用。'
+    p[key] = !!value
+  } else if (key === 'login') {
+    login = loginSetting(value)
+    if (login !== value) return '系统未接受自启动设置。'
+  } else if (key === 'trait' && Object.hasOwn(traits, value)) a.life.prefs.trait = value
+  else if (allowed(key, value)) {
+    if (
+      key === 'size' &&
+      displays.some((d) =>
+        p.rooms[d.id]?.some(
+          (o) => o.kind === 'zone' && (o.w * d.width < Math.max(210, value) || o.h * d.height < value + 64),
+        ),
+      )
+    )
+      return '请先扩大桌面活动区。'
+    p[key] = value
+  } else if (key === 'plan' && Object.hasOwn(plans, value)) company.assign(a, value, now)
+  else if (key === 'mode' && Object.hasOwn(modes, value)) {
+    p.mode = value
+    company.revealUntilExit = false
+    p.paused = false
+    manualHidden = false
+    company.presence.playUntil = 0
+    lastIdle = 0
+  } else if (key === 'hat' && Object.hasOwn(hats, value)) {
+    a.life.prefs.hat = value
+    company.interact(a, 'hat', null, now)
+  } else if (key === 'name' && value.trim()) a.life.prefs.name = value.trim().slice(0, 16)
+  else if (key === 'owner' && value.trim()) p.owner = value.trim().slice(0, 16)
+  company.sync()
+  if (['mini', 'size', 'gravity', 'rooms', 'decor'].includes(key)) company.layout(false, now)
+  if (key === 'social' || key === 'roam') {
+    company.pending = null
+    company.social.stop(now)
+  }
+  if (!p.fullQuiet) company.fullscreen = false
+  if (!p.perch || !p.gravity) company.surface(null, now)
+  if (key === 'top') {
+    pets.top(p.top)
+    panel?.setAlwaysOnTop(p.top, 'pop-up-menu')
+  }
+}
+function menu() {
+  const p = company.prefs,
+    life = active().life
+  const run = (label, name, value) => ({ label, click: () => action(name, value) })
+  const check = (label, key) => ({
+    label,
+    type: 'checkbox',
+    checked: p[key],
+    click: () => action('setting', [key, !p[key]]),
+  })
+  return Menu.buildFromTemplate([
+    { label: '打开小屋  ·  ' + life.prefs.name, click: openPanel },
+    { type: 'separator' },
+    {
+      label: '桌宠数量',
+      submenu: counts.map((n) => ({
+        type: 'radio',
+        label: n + ' 只',
+        checked: p.count === n,
+        click: () => action('setting', ['count', n]),
+      })),
+    },
+    {
+      label: '陪伴方式',
+      submenu: Object.entries(modes).map(([id, label]) => ({
+        type: 'radio',
+        label,
+        checked: id === p.mode,
+        click: () => action('setting', ['mode', id]),
+      })),
+    },
+    {
+      label: '单独安排 · ' + life.prefs.name,
+      submenu: Object.entries(plans).map(([id, label]) => ({
+        type: 'radio',
+        label,
+        checked: id === life.prefs.plan,
+        click: () => action('setting', ['plan', id]),
+      })),
+    },
+    {
+      label: '桌面游乐场',
+      submenu: [
+        ...Object.entries(toys).map(([id, label]) => run(label, 'activity', id)),
+        { type: 'separator' },
+        ...Object.entries(gatherings).map(([id, [label]]) => run(label, 'activity', id)),
+        { type: 'separator' },
+        run('结束活动', 'activity', 'stop'),
+      ],
+    },
+    { label: '一起玩', enabled: p.count > 1, click: () => action('invite') },
+    run('喂点好吃的', 'feed'),
+    run('来一首', 'music'),
+    run('随机变身', 'surprise'),
+    run(life.asleep ? '睡醒啦' : '打个盹', 'nap'),
+    { type: 'separator' },
+    check('键鼠穿透', 'pass'),
+    check('暂停自主活动', 'paused'),
+    check('显示家具', 'decor'),
+    check('重力与抛接', 'gravity'),
+    check('自由散步', 'roam'),
+    check('迷你模式', 'mini'),
+    check('保持置顶', 'top'),
+    check('关闭气泡与声音', 'quiet'),
+    { type: 'separator' },
+    { label: !pets.hidden ? '暂时隐藏' : '显示桌宠', click: () => visible(pets.hidden) },
+    run('回到主屏', 'reset'),
+    { label: '退出', click: () => app.quit() },
+  ])
+}
+async function changeGif({ member, slot, bytes, add, fill, append, index }) {
+  const actor = company.actors[member]
+  if (!actor || !Object.hasOwn(gifSlots, slot)) return '请选择成员和动作。'
+  const count = company.actors.length
+  if (add && (count >= counts.at(-1) || company.profiles[count] || slot !== 'idle' || !bytes))
+    return '请先在数量菜单中选择已有伙伴。'
+  if (slot !== 'idle' && !actor.life.prefs.gifSet?.idle) return '请先选择日常 GIF。'
+  const before = actor.life.prefs.gifSet
+  const keys = gifs.available(before?.[slot])
+  if (append && keys.length >= 5) return '每种动作最多保留 5 张。'
+  let key
+  if (bytes) {
+    try {
+      key = await gifs.store(slot, bytes)
+    } catch (error) {
+      return error.message
+    }
+  }
+  if (actor !== company.actors[member] || (add && count !== company.actors.length))
+    return '成员已变化，请重新选择。'
+  if (actor.life.prefs.gifSet !== before) return '动图已变化，请重新选择。'
+  if (fill && (selected !== member || !before || keys.length)) return '已跳过变化的成员或已设置的动图。'
+  if (add) {
+    change('count', count + 1)
+    selected = count
+  }
+  const prefs = (add ? active() : actor).life.prefs
+  if (!add && (append || Number.isInteger(index))) {
+    if (key && keys.includes(key)) return '这张动图已经添加过了。'
+    if (append && key) keys.push(key)
+    else if (index >= 0 && index < keys.length) keys.splice(index, 1, ...(key ? [key] : []))
+    else return '请选择有效的动图。'
+    if (!keys.length) return '请保留一张日常动图。'
+    prefs.gifSet = { ...prefs.gifSet, [slot]: keys.length === 1 ? keys[0] : keys }
+  } else if (key) prefs.gifSet = { ...prefs.gifSet, [slot]: key }
+  else if (slot === 'idle') delete prefs.gifSet
+  else {
+    prefs.gifSet = { ...prefs.gifSet }
+    delete prefs.gifSet[slot]
+  }
+  refresh(true)
+  later()
+  if (fill) return true
+  if (!key && Number.isInteger(index)) return '已移除选中的动图。'
+  if (add) return '新伙伴「' + prefs.name + '」来啦，可以在上方改名。'
+  if (!key && slot === 'idle') return '已恢复 Clawd，原有记忆保留。'
+  return gifSlots[slot] + (key ? '动图已保存。' : '已改为自动匹配。')
+}
+async function action(name, value, source = active()) {
+  const p = company.prefs,
+    lead = company.actors[0],
+    life = source.life
+  let result
+  switch (name) {
+    case 'catalog':
+      return catalog
+    case 'journal':
+      return company.journal.data
+    case 'pin':
+      result = company.journal.pin(value)
+      if (result) return result
+      break
+    case 'ready':
+      refresh(true, source)
+      return
+    case 'select':
+      if (company.actors[value]) selected = value
+      refresh(true)
+      return
+    case 'panel':
+      selected = source.id
+      openPanel()
+      return
+    case 'close':
+      panel?.close()
+      return
+    case 'menu':
+      menu().popup()
+      return
+    case 'setting':
+      result = change(...value)
+      break
+    case 'inspect':
+      inspect = !!value
+      return
+    case 'toggle':
+      return action('setting', [value, !p[value]])
+    case 'cycle': {
+      const list = ['auto', 'study', 'play', 'rest']
+      return action('setting', ['mode', list[(list.indexOf(p.mode) + 1) % list.length]])
+    }
+    case 'export':
+    case 'import': {
+      try {
+        const response = await backup(panel, company, catalog, name === 'import', file, gifs)
+        if (typeof response === 'object' && response) {
+          restoreData = response
+          save()
+          app.relaunch()
+          app.quit()
+          return
+        }
+        return response
+      } catch (error) {
+        return error.message
+      }
+    }
+    case 'reset':
+      company.layout(true, Date.now())
+      visible(true)
+      break
+    case 'favorite':
+      if (!life.items.has(value)) return
+      p.favorites = p.favorites.includes(value)
+        ? p.favorites.filter((id) => id !== value)
+        : [...p.favorites, value]
+      company.sync()
+      break
+    case 'high':
+      if (Number.isInteger(value) && value > p.high) {
+        p.high = value
+        company.interact(source, 'win', null, Date.now())
+      }
+      break
+    case 'demo':
+      if (value === 'end') life.sessions.delete('demo')
+      else {
+        life.reaction = null
+        life.prefs.nap = false
+        life.event('demo', value, Date.now())
+      }
+      break
+    case 'link': {
+      try {
+        if (value) clipboard.writeText(claude.enable())
+        else {
+          claude.disable()
+          for (const a of company.actors) a.life.sessions.clear()
+        }
+        p.linked = !!value
+      } catch (error) {
+        return error.message
+      }
+      break
+    }
+    case 'activity':
+      if (pets.hidden) visible(true)
+      result = company.activity(source, value, Date.now())
+      break
+    case 'visit':
+      if (!Number.isInteger(value)) return
+      result = visit(source, company, Date.now(), value)
+      break
+    case 'offer': {
+      if (!snacks.includes(value)) return
+      const pet = pets.at(screen.getCursorScreenPoint())
+      if (!pet) return '没接住，拖到伙伴身上再松开。'
+      company.interact(pet, 'feed', value, Date.now())
+      result = pet.life.prefs.name + ' 接住了！'
+      break
+    }
+    case 'invite':
+    case 'tap':
+    case 'feed':
+    case 'music':
+    case 'surprise':
+    case 'play':
+    case 'chat':
+    case 'nap':
+    case 'land':
+    case 'focus':
+      if (name === 'focus' && ![0, 1, 15, 25, 45].includes(value)) return
+      if (pets.hidden) visible(true)
+      result = company.interact(name === 'focus' ? lead : source, name, value, Date.now())
+      break
+    default:
+      return
+  }
+  refresh(true)
+  later()
+  return result
+}
+async function start() {
+  let saved = {}
+  if (fs.existsSync(file)) {
+    try {
+      saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {
+      fs.copyFileSync(file, file + '.' + Date.now() + '.bak')
+      dialog.showErrorBox('木漏日', '存档读取失败，原文件已备份。')
+    }
+  }
+  monitors()
+  const areaFor = (pos) => {
+    const d = pos
+      ? screen.getDisplayNearestPoint({ x: Math.round(pos.cx), y: Math.round(pos.bottom - 1) })
+      : screen.getPrimaryDisplay()
+    return { ...d.workArea, id: String(d.id) }
+  }
+  if (saved.initial && saved.initial !== 'last') saved.mode = saved.initial
+  saved.paused = false
+  login = loginSetting()
+  company = new Company(catalog, saved, areaFor, Date.now())
+  const p = company.prefs
+  company.neighbour = (area) => {
+    const d = displays.find(
+      (d) =>
+        d.id !== area.id &&
+        (Math.abs(area.x + area.width - d.x) < 8 || Math.abs(d.x + d.width - area.x) < 8) &&
+        d.y < area.y + area.height &&
+        d.y + d.height > area.y &&
+        !p.rooms[d.id]?.some((o) => o.kind === 'zone'),
+    )
+    if (d) return company.areaAt({ cx: d.x + d.width / 2, bottom: d.y + d.height })
+  }
+  if (p.shortcuts) p.shortcuts = shortcuts(true, action, () => visible(pets.hidden))
+  if (process.platform === 'win32') {
+    try {
+      readWindow = windowReader(screen)
+    } catch (err) {
+      console.warn('窗口感知不可用，保留桌面重力', err.message)
+    }
+  }
+  claude = integration(data, process.execPath, (sid, state) => {
+    company.actors[0].life.event(sid, state, Date.now())
+    refresh()
+  })
+  if (p.linked) claude.enable()
+  ipcMain.handle('action', (event, name, value) => {
+    if (name === 'gifInk') {
+      const actor = pets.actorFor(event.sender)
+      if (!actor || pets.entries.get(actor)?.gifKey !== value.key) return
+      const info = gifs.info(value.key)
+      const ink = value.ink
+      if (
+        !info ||
+        info.ink ||
+        !Array.isArray(ink) ||
+        ink.length !== 4 ||
+        !ink.every((n) => Number.isFinite(n) && n >= 0 && n <= 1) ||
+        ink[0] >= ink[2] ||
+        ink[1] >= ink[3]
+      )
+        return
+      info.ink = ink
+      for (const [a, entry] of pets.entries)
+        if (entry.gifKey === value.key)
+          pets.render(a, company.prefs, true, company.presence.parked, company.presence.calm)
+      return
+    }
+    if (name === 'gif') return event.sender === panel?.webContents ? changeGif(value) : undefined
+    if (name === 'gifPreview') {
+      if (event.sender !== panel?.webContents || !Object.hasOwn(gifSlots, value.slot)) return
+      const key = gifs.available(active().life.prefs.gifSet?.[value.slot])[value.index]
+      return gifs.info(key)?.url
+    }
+    return action(name, value, pets.actorFor(event.sender))
+  })
+  ipcMain.on('gesture', (event, kind, grip) => {
+    if (event.sender === toy.win?.webContents) {
+      company.social.relay?.gesture(kind, screen.getCursorScreenPoint(), Date.now())
+      if (kind === 'move') {
+        toy.render(company.social.relay?.object, company.prefs.top, company.prefs.pass)
+        return
+      }
+      refresh()
+      return
+    }
+    const a = pets.actorFor(event.sender)
+    if (!a || pets.hidden || company.prefs.pass) return
+    company.gesture(a, kind, screen.getCursorScreenPoint(), Date.now(), grip)
+    if (kind === 'move') {
+      if (a.drag) pets.render(a, company.prefs, false, company.presence.parked, company.presence.calm)
+      return
+    }
+    refresh(true)
+    if (kind === 'end') later()
+  })
+  tray = new Tray(nativeImage.createFromPath(path.join(root, 'assets/32x32.png')))
+  tray.setToolTip('木漏日 · Clawd  |  单击打开小屋')
+  tray.on('click', openPanel)
+  tray.on('right-click', () => menu().popup())
+
+  for (const event of ['display-added', 'display-removed', 'display-metrics-changed'])
+    screen.on(event, () => {
+      monitors()
+      company.layout(false, Date.now())
+      refresh(true)
+    })
+  pets.reconcile(company.actors, p)
+  frame()
+  later()
+  app.once('before-quit', () => {
+    clearTimeout(frameTimer)
+    if (p.shortcuts) shortcuts(false)
+    claude.close()
+    save()
+    pets.reconcile([], p)
+  })
+}
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  // The tray still owns the application while all pet renderers are asleep.
+  app.on('window-all-closed', () => {})
+  app.on('second-instance', () => {
+    if (company) {
+      visible(true)
+      openPanel()
+    }
+  })
+  app
+    .whenReady()
+    .then(start)
+    .catch((e) => {
+      dialog.showErrorBox('Clawd', e.stack)
+      app.exit(1)
+    })
+}

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'"
+    />
+    <title>Clawd</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        pointer-events: none;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        user-select: none;
+        font-family: 'Microsoft YaHei UI', sans-serif;
+      }
+      main {
+        height: 100vh;
+        display: grid;
+        justify-items: center;
+        align-items: end;
+        pointer-events: auto;
+        cursor: grab;
+        touch-action: none;
+      }
+      main:active {
+        cursor: grabbing;
+      }
+      #actor {
+        position: absolute;
+        width: calc(100vh - 64px);
+        aspect-ratio: 1;
+        transform-origin: 50% 90%;
+      }
+      #pose {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        transform-origin: 50% 91.6667%;
+      }
+      #outgoing {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+      :is(#art, #outgoing).left {
+        transform: scaleX(-1);
+      }
+      :is(#art, #outgoing).custom {
+        position: absolute;
+        top: var(--art-top, 0);
+        left: calc((100% - var(--art-w, 100%)) / 2);
+        width: var(--art-w, 100%);
+        height: var(--art-h, 100%);
+        object-fit: contain;
+        object-position: center bottom;
+        image-rendering: auto;
+      }
+      #actor:not(.resting) #art.bounce { animation: step-up .62s ease-in-out infinite; }
+      #actor:not(.resting) #art.sway { animation: sway 1.1s ease-in-out infinite alternate; }
+      @keyframes step-up { 50% { transform: translateY(-7%); } }
+      @keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+      #still .breath {
+        animation-duration: var(--breath);
+        animation-delay: var(--offset);
+      }
+      #still .lid {
+        animation-duration: var(--blink);
+        animation-delay: var(--offset);
+      }
+      .resting #still .breath,
+      .resting #still .lid {
+        animation: none;
+      }
+      .resting #still #body-js,
+      .resting #still #eyes-js {
+        transition: none;
+        transform: none !important;
+      }
+      #actor svg,
+      #outgoing,
+      #art {
+        transform-origin: 50% 90%;
+        width: 100%;
+        height: 100%;
+        display: block;
+        image-rendering: pixelated;
+      }
+      #hat {
+        position: absolute;
+        bottom: 45%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 52%;
+        max-height: 50%;
+        object-fit: contain;
+        object-position: bottom;
+      }
+      #hat[src*='party'],
+      #hat[src*='wizard'] {
+        width: 40%;
+      }
+      #hat[src*='halo'] {
+        bottom: 49%;
+        width: 40%;
+      }
+      #talk {
+        position: absolute;
+        bottom: calc(100vh - 58px);
+        width: max-content;
+        max-width: 92%;
+        padding: 8px 12px;
+        font-size: 13px;
+        line-height: 19px;
+        letter-spacing: 0.2px;
+        font-weight: 600;
+        color: #42352e;
+        text-align: center;
+        background: #fffaf0;
+        border: 1.5px solid #644839;
+        border-radius: 14px;
+        box-shadow: 0 3px #43241126;
+      }
+      #talk::after {
+        content: '';
+        position: absolute;
+        left: calc(50% - 5px);
+        bottom: -6px;
+        width: 9px;
+        height: 9px;
+        transform: rotate(45deg);
+        background: #fffaf0;
+        border-bottom: 1.5px solid #644839;
+        border-right: 1.5px solid #644839;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .jump #pose {
+        animation: jump 0.46s ease-out;
+      }
+      .squint #eyes-js {
+        transform: translateY(6.8px) scaleY(0.25) !important;
+      }
+      #hearts {
+        position: absolute;
+        width: 100%;
+        top: 28%;
+        color: #e95160;
+        font-size: 22px;
+        text-shadow: 1px 1px #fff;
+      }
+      #hearts i {
+        position: absolute;
+        font-style: normal;
+        animation: pop 1.45s ease-out infinite;
+        left: 26%;
+      }
+      #hearts i:nth-child(2) {
+        left: 48%;
+        animation-delay: -0.52s;
+      }
+      #hearts i:last-child {
+        left: 68%;
+        animation-delay: -1s;
+      }
+      .peek #pose {
+        animation: peek 3s ease-in-out infinite;
+      }
+      @keyframes peek {
+        0%,
+        100% {
+          transform: translateY(35%);
+        }
+        50% {
+          transform: translateY(5%);
+        }
+      }
+      #spark {
+        position: absolute;
+        right: 17%;
+        bottom: 48%;
+        font-size: 23px;
+        color: #fc7061;
+        text-shadow: 1px 1px #fff;
+        animation: pop 0.86s ease-out forwards;
+      }
+      @keyframes jump {
+        25% {
+          transform: translateY(-7%) rotate(-4deg);
+        }
+        70% {
+          transform: scale(1.04, 0.95);
+        }
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.5);
+        }
+        25% {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+          transform: translateY(-40px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="talk" hidden></div>
+      <div id="actor">
+        <div id="pose">
+          <div id="still"></div>
+          <img id="hat" hidden /><img id="art" hidden />
+        </div>
+        <div id="hearts" hidden><i>♥</i><i>♥</i><i>♥</i></div>
+      </div>
+      <div id="spark" hidden>♥</div>
+    </main>
+    <script type="module" src="pet.mjs"></script>
+  </body>
+</html>
