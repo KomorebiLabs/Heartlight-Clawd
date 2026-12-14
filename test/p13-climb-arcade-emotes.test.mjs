@@ -9,6 +9,7 @@ import { Company } from '../src/company.mjs'
 import { screenClimb, transit } from '../src/explore.mjs'
 import { windowPose } from '../src/window-motion.mjs'
 import { describe } from '../src/pet-windows.mjs'
+import { landingLine } from '../src/persona.mjs'
 import { createSnakeState, stepSnake } from '../src/arcade.mjs'
 import { gifSlots } from '../src/gif-slots.mjs'
 
@@ -137,4 +138,21 @@ test('Sneki Snake game logic handles movement, eating leaf/star, and wall collis
   }
   assert.ok(over)
   assert.equal(s.mode, 'over')
+})
+
+test('landingLine provides diverse Clawd & Sneki lines across 5 contexts without immediate repeats', () => {
+  for (const prefs of [{}, { persona: 'sneki' }]) {
+    for (const kind of ['placed', 'soft', 'dizzy', 'land', 'perch']) {
+      const seen = new Set()
+      let prev = null
+      for (let i = 0; i < 12; i++) {
+        const line = landingLine(prefs, kind, () => (i * 0.37) % 1)
+        assert.ok(typeof line === 'string' && line.length > 0)
+        assert.notEqual(line, prev, 'should not repeat consecutively for ' + kind)
+        prev = line
+        seen.add(line)
+      }
+      assert.ok(seen.size >= 4, 'expected diverse landing lines for ' + kind)
+    }
+  }
 })

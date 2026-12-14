@@ -2,7 +2,7 @@ import { Temper, winner } from './temper.mjs'
 import { isNight, quietViews } from './presence.mjs'
 import { Rotation } from './rotation.mjs'
 import { duration, intermission } from './rhythm.mjs'
-import { personaAnswer, personaChat, personaJobText, personaLine } from './persona.mjs'
+import { personaAnswer, personaChat, personaJobText, personaLine, landingLine } from './persona.mjs'
 import { pickCareAck } from './care.mjs'
 
 export const hats = {
@@ -310,7 +310,7 @@ export class Life {
         this.show('idle', personaLine(p, 'hat', '这顶怎么样？'), now, 8000)
         break
       case 'land':
-        this.show('idle', personaLine(p, 'land', '着陆！'), now, 2600)
+        this.show('idle', landingLine(p, 'land', this.random), now, 2600)
         break
       case 'win':
         this.show('sea_party_popper', '新纪录！', now)

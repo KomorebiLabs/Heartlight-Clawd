@@ -4,7 +4,7 @@ import { exposed, explore, screenClimb, transit, collide } from './explore.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
-import { personaJobText, personaLine } from './persona.mjs'
+import { personaJobText, personaLine, landingLine } from './persona.mjs'
 import { Presence, quietViews } from './presence.mjs'
 import { Life, menu } from './life.mjs'
 import { Journal, localDay } from './journal.mjs'
@@ -47,9 +47,9 @@ function rememberView(a) {
   if (a.life.items.has(id)) a.life.mind.seenAction(id)
 }
 
-function finishToss(a, now, placed) {
+function finishToss(a, now, placed, random = Math.random) {
   const gentle = a.toss === 'emo_relieved'
-  const text = gentle ? (placed ? '轻轻落地。' : '稳稳落地。') : '转晕了…'
+  const text = landingLine(a.life.prefs, gentle ? (placed ? 'placed' : 'soft') : 'dizzy', random)
   a.life.show(a.toss, text, now, placed ? 3000 : 3300)
   // A placement already has its own settling motion. Don't replay a tap jump.
   a.life.reaction.landing = true
@@ -540,7 +540,7 @@ export class Company {
         if (body.support) a.perchedAt = now
         if (!body.motion) {
           if (this.prefs.gravity) this.spread(a)
-          finishToss(a, now, true)
+          finishToss(a, now, true, this.random)
         }
       }
     }
@@ -836,11 +836,11 @@ export class Company {
         }
       }
       if (event === 'perch' || event === 'land') {
-        if (a.toss) finishToss(a, now, false)
+        if (a.toss) finishToss(a, now, false, this.random)
         else if (!life.prefs.nap && !life.sessions.size && !p.focusEnd && !(life.reaction?.until > now)) {
-          if (event === 'land') life.show('idle', '着陆！', now, 1400)
+          if (event === 'land') life.show('idle', landingLine(life.prefs, 'land', this.random), now, 1800)
           else if (body.support.kind === 'fullscreen') life.show('read_glasses', '', now, 7000)
-          else life.show('idle', '这里视野真好。', now, 3000)
+          else life.show('idle', landingLine(life.prefs, 'perch', this.random), now, 3000)
         }
       }
       const view = life.visual(now, {

@@ -92,6 +92,128 @@ export function personaLine(prefs, key, fallback) {
   )
 }
 
+const LANDING_LINES = {
+  clawd: {
+    placed: [
+      '轻轻落地。',
+      '放得好稳呀～',
+      '新座位挺舒服！',
+      '哇，轻拿轻放满分！',
+      '小爪子踩实啦！',
+      '这儿刚刚好，谢谢～',
+      '呼，稳当落位！',
+      '收到，就在这儿待着～',
+    ],
+    soft: [
+      '稳稳落地！',
+      '完美着陆，10 分！',
+      '超级英雄式落地！',
+      '小脚一沾地就稳啦！',
+      '安全降落任务栏！',
+      '弹了一下，稳住啦！',
+      '呼～差点没站稳！',
+      '落地不带抖的！',
+      '空中转体 360 度着陆！',
+      '脚踏实地真舒服～',
+    ],
+    dizzy: [
+      '转晕了…天在晃…',
+      '呜哇…冒小星星啦！',
+      '感觉世界在转圈圈…',
+      '下次抛轻点嘛，晕乎乎…',
+      '头晕眼花，扶我一下…',
+      '刚刚是在坐过山车吗…',
+      '诶，怎么有两个鼠标？',
+      '稳住…地怎么还在动…',
+    ],
+    land: [
+      '着陆！',
+      '哒哒，安全着陆！',
+      '跳下来啦！',
+      '噗通，踩实地面！',
+      '完美降落！',
+      '落地完成～',
+      '自由落体成功！',
+      '回到桌面啦！',
+    ],
+    perch: [
+      '这里视野真好。',
+      '站高高，看风景！',
+      '占据制高点啦！',
+      '窗沿风景独好～',
+      '在这儿俯瞰桌面！',
+      '稳稳站上窗沿啦！',
+      '上面空气真新鲜！',
+    ],
+  },
+  sneki: {
+    placed: [
+      '嘶～轻放得好舒服！',
+      '盘好落位，稳得很！',
+      '这位置视线不错，嘶！',
+      '尾巴收好，落地满分！',
+      '轻拿轻放，给你点绿赞！',
+      '嘶嘶～新地盘归我啦！',
+      '软软着陆，鳞片完好！',
+      '就在这儿盘一会儿～',
+    ],
+    soft: [
+      '滑行着陆，稳得很！',
+      '嘶～完美落地，10 分！',
+      '尾巴一卷就站稳啦！',
+      '流畅降落，帧率拉满！',
+      '嘶！轻功水上漂着陆！',
+      '弹了一下，还是帅的！',
+      '安全回巢，毫无破绽！',
+      '丝滑落地，Chroma 满格！',
+      '嘶～这记落地给几分？',
+      '盘成弹簧缓冲成功！',
+    ],
+    dizzy: [
+      '嘶…盘成蚊香圈啦…',
+      '呜嘶…绿眼都在打转…',
+      '尾巴和头分不清啦…',
+      '刚刚起飞太快，嘶晕了…',
+      '救命，屏幕在转圈圈…',
+      '嘶…掉帧了，容我缓两秒…',
+      '下次慢点甩嘛，头晕…',
+      '哎呀，盘成一个死结了…',
+    ],
+    land: [
+      '滑行着陆！',
+      '嘶～安全落地！',
+      '咻地滑下来啦！',
+      '完美降落，嘶！',
+      '丝滑触地！',
+      '稳稳接住自己！',
+      '回到任务栏啦，嘶～',
+      '降落成功，0 误差！',
+    ],
+    perch: [
+      '嘶～这制高点归我啦！',
+      '居高临下盯终端！',
+      '上面视野超赞，嘶！',
+      '盘在窗沿刚刚好！',
+      '嘶～高处视野真酷！',
+      '占领窗口顶棚啦！',
+      '俯瞰全场，雷蛇视角！',
+    ],
+  },
+}
+
+const lastLanding = new Map()
+
+export function landingLine(prefs, kind = 'soft', random = Math.random) {
+  const who = isSneki(prefs) ? 'sneki' : 'clawd'
+  const pool = LANDING_LINES[who][kind] || LANDING_LINES[who].soft
+  const key = who + ':' + kind
+  const prev = lastLanding.get(key)
+  const choices = pool.length > 1 && prev ? pool.filter((s) => s !== prev) : pool
+  const picked = choices[Math.floor(random() * choices.length)] || pool[0]
+  lastLanding.set(key, picked)
+  return picked
+}
+
 export function personaAmbientLine(kind, observer, source, fallbackText) {
   const obsSneki = isSneki(observer.life.prefs)
   const srcSneki = isSneki(source.life.prefs)
