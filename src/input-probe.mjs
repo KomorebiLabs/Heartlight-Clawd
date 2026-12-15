@@ -133,6 +133,86 @@ export function inputLedgeFor(rect, area, b) {
   }
 }
 
+// Remember an input box's position relative to its host window so pets stay perched
+// when the user clicks chat history, desktop, or a side-by-side window without covering the input.
+export function createInputAnchor(rect, hostWin) {
+  if (!rect || !hostWin || !rect.winId || String(hostWin.id) !== String(rect.winId)) return null
+  const relLeft = rect.x - hostWin.x
+  const relRight = hostWin.x + hostWin.width - (rect.x + rect.width)
+  const fromBottom = hostWin.y + hostWin.height - rect.y
+  return {
+    winId: String(rect.winId),
+    app: rect.app || '',
+    framed: !!rect.framed,
+    relLeft,
+    relRight,
+    fromBottom,
+    width: rect.width,
+    height: rect.height,
+    hostW: hostWin.width,
+    hostH: hostWin.height,
+  }
+}
+
+function occludedRatio(x1, x2, y, covers) {
+  const span = x2 - x1
+  if (span <= 0) return 1
+  const blocked = []
+  for (const c of covers) {
+    if (!c) continue
+    // A higher window covering the input top line (including ~24px above where pets stand)
+    if (y < c.y - 4 || y > c.y + c.height) continue
+    const l = Math.max(x1, c.x)
+    const r = Math.min(x2, c.x + c.width)
+    if (r > l) blocked.push([l, r])
+  }
+  if (!blocked.length) return 0
+  blocked.sort((a, b) => a[0] - b[0])
+  let total = 0
+  let [curL, curR] = blocked[0]
+  for (let i = 1; i < blocked.length; i++) {
+    const [l, r] = blocked[i]
+    if (l <= curR) curR = Math.max(curR, r)
+    else {
+      total += curR - curL
+      ;[curL, curR] = [l, r]
+    }
+  }
+  total += curR - curL
+  return total / span
+}
+
+// Re-project a remembered input box from its live host window geometry and Z-order visibility.
+// Returns null if the host window was closed/minimized or the input bar is covered by another window.
+export function projectRememberedInput(anchor, windows) {
+  if (!anchor || !Array.isArray(windows) || !windows.length) return null
+  const idx = windows.findIndex((w) => w && String(w.id) === anchor.winId)
+  if (idx < 0) return null
+  const host = windows[idx]
+  if (host.width < 180 || host.height < 140) return null
+  const relLeft = clamp(anchor.relLeft, 0, Math.max(0, host.width - 120))
+  const width =
+    host.width === anchor.hostW
+      ? anchor.width
+      : Math.max(120, Math.min(host.width - relLeft, host.width - relLeft - Math.max(0, anchor.relRight)))
+  const x = Math.round(host.x + relLeft)
+  const y = Math.round(host.y + host.height - anchor.fromBottom)
+  const surfaceY = anchor.framed ? y : y - 10
+  if (y < host.y + 36 || y > host.y + host.height - 14) return null
+  const above = windows.slice(0, idx)
+  if (above.length && occludedRatio(x, x + width, surfaceY, above) > 0.65) return null
+  return {
+    x,
+    y,
+    width: Math.round(width),
+    height: anchor.height,
+    app: anchor.app,
+    winId: anchor.winId,
+    framed: anchor.framed,
+    remembered: true,
+  }
+}
+
 export class InputProbe {
   constructor(screen, options = {}) {
     this.screen = screen

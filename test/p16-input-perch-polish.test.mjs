@@ -199,3 +199,60 @@ test('MiniSubagentWindows dynamically tracks input movement/growth and drops to 
   assert.equal(m.working, true)
   assert.equal(m.y, area.y + area.height - 60)
 })
+
+test('pets stay perched on non-Claude input box when focus moves away (same window, desktop, side-by-side) and only leave when covered or minimized', () => {
+  const t = new Date(2026, 5, 1, 15, 0).getTime()
+  const c = new Company(
+    catalog,
+    { count: 1, gravity: true, roam: true, mode: 'free', inputPerch: 'all' },
+    () => area,
+    t,
+  )
+  c.tick(t)
+  const a = c.actors[0]
+  a.life.reaction = null
+
+  // Host window on right half of screen (e.g. browser / chat app / IDE)
+  const hostWin = { id: 'win-browser', x: 600, y: 80, width: 640, height: 600, maximized: false }
+  c.surface(hostWin, t + 50, [hostWin])
+  c.setInputRect(
+    { x: 630, y: 590, width: 580, height: 56, app: 'chrome', winId: 'win-browser', framed: true },
+    t + 60,
+  )
+  // Pet hops onto the input border
+  for (let ms = 500; ms <= 2200; ms += 30) c.tick(t + ms)
+  assert.equal(a.body.support?.kind, 'input')
+
+  // 1. User clicks elsewhere inside the same window -> caret gone, UIA reports null
+  c.setInputRect(null, t + 2500)
+  c.tick(t + 2600)
+  assert.equal(a.body.support?.kind, 'input', 'should stay perched when clicking elsewhere in same window')
+
+  // 2. User clicks empty desktop -> foreground rect is null, hostWin still visible in stack
+  c.surface(null, t + 3000, [hostWin])
+  c.setInputRect(null, t + 3100)
+  c.tick(t + 3200)
+  assert.equal(a.body.support?.kind, 'input', 'should stay perched when clicking empty desktop')
+
+  // 3. User focuses a side-by-side window on the left (does NOT cover hostWin input)
+  const leftWin = { id: 'win-left', x: 20, y: 80, width: 540, height: 600, maximized: false }
+  c.surface(leftWin, t + 3500, [leftWin, hostWin])
+  c.setInputRect(null, t + 3600)
+  c.tick(t + 3700)
+  assert.equal(a.body.support?.kind, 'input', 'should stay perched when focusing non-overlapping side-by-side window')
+
+  // 4. User moves hostWin slightly while unfocused -> remembered input follows smoothly
+  const movedHost = { ...hostWin, x: 560, y: 60 }
+  c.surface(leftWin, t + 4000, [leftWin, movedHost])
+  c.tick(t + 4030)
+  assert.equal(a.body.support?.kind, 'input')
+  assert.equal(c.inputRect.x, 590)
+  assert.equal(c.inputRect.y, 570)
+
+  // 5. Another window overlaps and covers the input box -> pet gracefully leaves perch
+  const coverWin = { id: 'win-cover', x: 520, y: 60, width: 700, height: 620, maximized: false }
+  c.surface(coverWin, t + 4500, [coverWin, movedHost])
+  c.tick(t + 4530)
+  assert.equal(c.inputRect, null)
+  assert.notEqual(a.body.support?.kind, 'input', 'should leave input perch once covered by another window')
+})

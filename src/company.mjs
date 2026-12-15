@@ -1,7 +1,13 @@
 import { field, platforms, avoid } from './room.mjs'
 import { visit, outing, checkVisits, sit, settle } from './visits.mjs'
 import { exposed, explore, screenClimb, transit, collide } from './explore.mjs'
-import { inputLedgeFor, inputCapacity, inputPerchSpot } from './input-probe.mjs'
+import {
+  inputLedgeFor,
+  inputCapacity,
+  inputPerchSpot,
+  createInputAnchor,
+  projectRememberedInput,
+} from './input-probe.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
@@ -620,7 +626,33 @@ export class Company {
     a.body.windows = a.ledges
     a.ledge = a.ledges[0]
   }
-  setInputRect(rect, now) {
+  setInputRect(rect, now, options = {}) {
+    if (options.clearAnchor || this.prefs.inputPerch === 'off') {
+      this.inputAnchor = null
+      this.pendingAnchorRect = null
+      rect = null
+    } else if (rect) {
+      const host = this.windows?.find((w) => w && String(w.id) === String(rect.winId))
+      if (host) {
+        this.inputAnchor = createInputAnchor(rect, host)
+        this.pendingAnchorRect = null
+      } else {
+        this.pendingAnchorRect = rect
+      }
+    } else if (this.inputAnchor) {
+      if (this.windows?.length) {
+        const projected = projectRememberedInput(this.inputAnchor, this.windows)
+        if (projected) {
+          rect = projected
+        } else {
+          this.inputAnchor = null
+          this.pendingAnchorRect = null
+        }
+      } else if (this.inputRect) {
+        // Windows list not sampled yet; keep current rect until visibility confirms otherwise.
+        rect = { ...this.inputRect, remembered: true }
+      }
+    }
     const key = rect ? [rect.winId, rect.app, rect.x, rect.y, rect.width, rect.height, !!rect.framed].join(',') : ''
     if (this.inputKey === key) return
     const prevWinId = this.inputRect?.winId
@@ -688,6 +720,35 @@ export class Company {
       }
     }
     const windows = rect ? [rect, ...others.filter((o) => o.id !== rect.id)] : others
+    if (this.pendingAnchorRect && windows.length) {
+      const host = windows.find((w) => w && String(w.id) === String(this.pendingAnchorRect.winId))
+      if (host) {
+        this.inputAnchor = createInputAnchor(this.pendingAnchorRect, host)
+        this.pendingAnchorRect = null
+      }
+    }
+    if (this.inputAnchor && this.prefs.inputPerch !== 'off') {
+      const projected = projectRememberedInput(this.inputAnchor, windows)
+      if (!projected) {
+        this.inputAnchor = null
+        this.pendingAnchorRect = null
+        this.inputRect = null
+        this.inputKey = ''
+        this.offeredInput = new Set()
+      } else {
+        const nextRect = { ...projected, remembered: this.inputRect ? !!this.inputRect.remembered : true }
+        this.inputRect = nextRect
+        this.inputKey = [
+          nextRect.winId,
+          nextRect.app,
+          nextRect.x,
+          nextRect.y,
+          nextRect.width,
+          nextRect.height,
+          !!nextRect.framed,
+        ].join(',')
+      }
+    }
     const key = JSON.stringify(windows)
     if (this.windowKey === key) return
     this.windowKey = key

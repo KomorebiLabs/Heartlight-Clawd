@@ -192,7 +192,10 @@ function refresh(force = false, readyActor) {
       now >= windowMovingUntil &&
       !company.presence.calm &&
       (p.explore || company.presence.state === 'play')
-    if (multi && (rect?.id !== company.rect?.id || now - lastScan >= scanInterval(p, onBattery))) {
+    const needStack =
+      multi ||
+      (follow && p.inputPerch !== 'off' && (!!company.inputAnchor || !!company.inputRect) && now >= windowMovingUntil)
+    if (needStack && (rect?.id !== company.rect?.id || now - lastScan >= scanInterval(p, onBattery))) {
       lastScan = now
       try {
         otherRects = readWindow.list()
@@ -205,9 +208,9 @@ function refresh(force = false, readyActor) {
     company.surface(
       follow && p.perch ? rect : follow && rect ? rect : null,
       now,
-      multi ? otherRects : [],
-      multi ? readWindow.status : undefined,
-      multi ? lastScan : now,
+      needStack ? otherRects : [],
+      needStack ? readWindow.status : undefined,
+      needStack ? lastScan : now,
     )
   }
   if (inputProbe) {
@@ -585,7 +588,7 @@ function change(key, value) {
   }
   if (key === 'inputPerch' && value === 'off') {
     inputProbe?.stop()
-    company.setInputRect(null, now)
+    company.setInputRect(null, now, { clearAnchor: true })
   }
   if (key === 'inputPerchAlign') {
     company.offeredInput = new Set()
