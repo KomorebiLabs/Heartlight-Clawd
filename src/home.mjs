@@ -293,7 +293,7 @@ function paintScene(next = false) {
   })
   if (tab === 'scene') {
     $('scene').title =
-      (hasSneki ? 'Clawd × Sneki 海湾 · ' : '木漏日海湾 · ') +
+      (hasSneki ? 'Clawd × Sneki 海湾 · ' : '裹着心的光海湾 · ') +
       (bayLabels[activity] || '日常') +
       (coding ? '（Vibe Coding 联动中）' : '') +
       ' · 轻点切换'

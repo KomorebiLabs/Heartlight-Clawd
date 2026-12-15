@@ -6,13 +6,14 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'"
     />
-    <title>木漏日 · Clawd</title>
+    <title>裹着心的光 · Clawd</title>
     <link rel="stylesheet" href="home.css" />
     <link rel="stylesheet" href="journal.css" />
   </head>
   <body>
     <header>
-      <img id="brandAvatar" src="../assets/32x32.png" alt="" /><b>木漏日</b><span>Komorebi Clawd</span>
+      <img id="brandAvatar" src="../assets/32x32.png" alt="" /><b class="brandName">裹着心的光</b
+      ><span>Heartlight · Clawd</span>
       <div class="fill"></div>
       <button id="openJournal" title="生活日记" data-icon="book"></button>
       <button id="more" title="桌宠菜单" data-icon="menu"></button>
@@ -279,47 +280,53 @@
           <h1>偏好设置</h1>
           <button id="reset">回到主屏</button>
         </div>
-        <div class="row size">
-          <b>桌宠大小</b
-          ><input aria-label="桌宠大小" data-key="size" type="range" min="64" max="288" step="4" /><output
-            id="pixels"
-          ></output>
+        <div class="panelCard">
+          <div class="cardLabel">体型与日常节奏</div>
+          <div class="row size">
+            <b>桌宠大小</b
+            ><input aria-label="桌宠大小" data-key="size" type="range" min="64" max="288" step="4" /><output
+              id="pixels"
+            ></output>
+          </div>
+          <div class="row size">
+            <b title="看书、写代码会多待一会儿。下一段动作生效。">日常最短停留</b
+            ><select data-key="pace">
+              <option value="4">4 秒 · 旧版</option>
+              <option value="12">12 秒</option>
+              <option value="24">24 秒 · 舒缓</option>
+              <option value="45">45 秒</option>
+              <option value="90">90 秒</option>
+              <option value="120">2 分钟</option>
+            </select>
+          </div>
+          <div class="row size">
+            <b>安静</b><input aria-label="活跃程度" type="range" data-key="activityLevel" min="1" max="4" /><b
+              >活跃</b
+            >
+          </div>
+          <button id="build" class="primary">布置桌面 · 地面、禁区与家具</button>
         </div>
-        <div class="row size">
-          <b title="看书、写代码会多待一会儿。下一段动作生效。">日常最短停留</b
-          ><select data-key="pace">
-            <option value="4">4 秒 · 旧版</option>
-            <option value="12">12 秒</option>
-            <option value="24">24 秒 · 舒缓</option>
-            <option value="45">45 秒</option>
-            <option value="90">90 秒</option>
-            <option value="120">2 分钟</option>
-          </select>
-        </div>
-        <div class="row size">
-          <b>安静</b><input aria-label="活跃程度" type="range" data-key="activityLevel" min="1" max="4" /><b
-            >活跃</b
-          >
-        </div>
-        <button id="build" class="primary">布置桌面 · 地面、禁区与家具</button>
-        <div class="row team">
-          <label
-            >数量
-            <select data-key="count" aria-label="桌宠数量">
-              <option value="1">1 只</option>
-              <option value="2">2 只</option>
-              <option value="3">3 只</option>
-              <option value="4">4 只</option>
-              <option value="5">5 只</option>
-            </select></label
-          >
-          <select id="member" aria-label="当前桌宠"></select>
-          <button id="invite" data-act="invite">一起玩</button>
-        </div>
-        <p class="muted" id="tips">不按键，在头顶来回轻抚。长按松开抱抱，Shift + 点击邀请伙伴。</p>
-        <div class="row names">
-          <label>它的名字<input data-key="name" maxlength="16" /></label
-          ><label>怎么叫你<input data-key="owner" maxlength="16" /></label>
+        <div class="panelCard">
+          <div class="cardLabel">伙伴小队与称呼</div>
+          <div class="row team">
+            <label
+              >数量
+              <select data-key="count" aria-label="桌宠数量">
+                <option value="1">1 只</option>
+                <option value="2">2 只</option>
+                <option value="3">3 只</option>
+                <option value="4">4 只</option>
+                <option value="5">5 只</option>
+              </select></label
+            >
+            <select id="member" aria-label="当前桌宠"></select>
+            <button id="invite" data-act="invite">一起玩</button>
+          </div>
+          <p class="muted" id="tips">不按键，在头顶来回轻抚。长按松开抱抱，Shift + 点击邀请伙伴。</p>
+          <div class="row names">
+            <label>它的名字<input data-key="name" maxlength="16" /></label
+            ><label>怎么叫你<input data-key="owner" maxlength="16" /></label>
+          </div>
         </div>
         <details id="gifPanel">
           <summary>GIF 伙伴 <small id="gifStatus"></small></summary>
@@ -362,8 +369,10 @@
           </div>
           <p class="muted" id="gifNote" role="status"></p>
         </details>
-        <h2 id="hatTitle">穿戴 <small>站立发呆时佩戴</small></h2>
-        <div id="hats"></div>
+        <div class="panelCard hatCard">
+          <h2 id="hatTitle">穿戴 <small>站立发呆时佩戴</small></h2>
+          <div id="hats"></div>
+        </div>
         <details>
           <summary>默认模式与作息</summary>
           <label class="row"
@@ -395,48 +404,51 @@
           </div>
           <button id="addRule">添加时段</button>
         </details>
-        <div class="row size">
-          <b>小屋与气泡外观</b
-          ><select data-key="theme" aria-label="外观主题">
-            <option value="auto">深夜自动暖夜（20:00–06:00）</option>
-            <option value="system">跟随系统外观</option>
-            <option value="light">暖纸日间</option>
-            <option value="dark">暖夜书房</option>
-          </select>
-        </div>
-        <div class="row size">
-          <b>主动关心频率</b
-          ><select data-key="careMode" aria-label="主动关心频率">
-            <option value="gentle">温和关心（约 45 分钟）</option>
-            <option value="warm">热情关心（约 25 分钟）</option>
-            <option value="off">关闭主动关心</option>
-          </select>
-        </div>
-        <div class="row size">
-          <b>久坐休息提醒</b
-          ><select data-key="restMinutes" aria-label="久坐休息提醒">
-            <option value="0">关闭</option>
-            <option value="30">每 30 分钟</option>
-            <option value="45">每 45 分钟（推荐）</option>
-            <option value="60">每 60 分钟</option>
-            <option value="90">每 90 分钟</option>
-          </select>
-        </div>
-        <div class="row size">
-          <b>站在输入框上</b
-          ><select data-key="inputPerch" aria-label="站在输入框上">
-            <option value="claude">仅 Claude 与编程窗口（推荐）</option>
-            <option value="all">所有应用输入框通用</option>
-            <option value="off">关闭</option>
-          </select>
-        </div>
-        <div class="row size">
-          <b>输入框站位</b
-          ><select data-key="inputPerchAlign" aria-label="输入框站位">
-            <option value="sides">左右护法分守（推荐）</option>
-            <option value="right">靠右排开</option>
-            <option value="left">靠左排开</option>
-          </select>
+        <div class="panelCard">
+          <div class="cardLabel">外观、关心与输入框站位</div>
+          <div class="row size">
+            <b>小屋与气泡外观</b
+            ><select data-key="theme" aria-label="外观主题">
+              <option value="auto">深夜自动暖夜（20:00–06:00）</option>
+              <option value="system">跟随系统外观</option>
+              <option value="light">暖纸日间</option>
+              <option value="dark">暖夜书房</option>
+            </select>
+          </div>
+          <div class="row size">
+            <b>主动关心频率</b
+            ><select data-key="careMode" aria-label="主动关心频率">
+              <option value="gentle">温和关心（约 45 分钟）</option>
+              <option value="warm">热情关心（约 25 分钟）</option>
+              <option value="off">关闭主动关心</option>
+            </select>
+          </div>
+          <div class="row size">
+            <b>久坐休息提醒</b
+            ><select data-key="restMinutes" aria-label="久坐休息提醒">
+              <option value="0">关闭</option>
+              <option value="30">每 30 分钟</option>
+              <option value="45">每 45 分钟（推荐）</option>
+              <option value="60">每 60 分钟</option>
+              <option value="90">每 90 分钟</option>
+            </select>
+          </div>
+          <div class="row size">
+            <b>站在输入框上</b
+            ><select data-key="inputPerch" aria-label="站在输入框上">
+              <option value="claude">仅 Claude 与编程窗口（推荐）</option>
+              <option value="all">所有应用输入框通用</option>
+              <option value="off">关闭</option>
+            </select>
+          </div>
+          <div class="row size">
+            <b>输入框站位</b
+            ><select data-key="inputPerchAlign" aria-label="输入框站位">
+              <option value="sides">左右护法分守（推荐）</option>
+              <option value="right">靠右排开</option>
+              <option value="left">靠左排开</option>
+            </select>
+          </div>
         </div>
         <details id="carePanel">
           <summary>暖心话与自定义 LLM <small id="llmState"></small></summary>
@@ -487,39 +499,41 @@
           <button id="export">导出存档</button><button id="import">导入存档</button
           ><small id="notice" role="status"></small>
         </div>
-        <div class="row link">
-          <b>Claude Code</b><span id="linked" class="muted"></span>
-          <div class="fill"></div>
-          <button id="linkGlobal" class="primary">一键接入 App &amp; CLI</button>
-          <button id="linkTest">测试连通</button>
-        </div>
-        <div class="row link" style="margin-top: 6px">
-          <button id="link">复制单次命令</button>
-          <button id="unlinkGlobal">清理全局钩子</button>
-          <button id="unlink">关闭监听</button>
-        </div>
-        <p class="muted" id="claudeRoster" hidden style="margin: 6px 0 2px"></p>
-        <p class="muted" id="hint" style="margin-bottom: 10px">
-          一键接入会自动备份并安全增量写入 ~/.claude/settings.json，同时适配 Claude Code App、CLI 与 IDE 插件；也可只复制单次启动命令。
-        </p>
-        <div class="row">
-          <select id="simulation" aria-label="模拟工作状态">
-            <option value="start">开工打招呼</option>
-            <option value="think">思考</option>
-            <option value="plan">计划模式</option>
-            <option value="todo">更新待办</option>
-            <option value="write">写代码</option>
-            <option value="run">运行命令</option>
-            <option value="read">阅读</option>
-            <option value="search">搜索</option>
-            <option value="subagent">召唤子代理</option>
-            <option value="compact">上下文压缩</option>
-            <option value="permission">等待授权确认</option>
-            <option value="wait">等待回应</option>
-            <option value="limit">额度告急</option>
-            <option value="error">出错</option>
-            <option value="done">完成</option></select
-          ><button id="demo">模拟动作</button><button id="end">停止模拟</button>
+        <div class="panelCard claudeCard">
+          <div class="row link">
+            <b>Claude Code</b><span id="linked" class="muted"></span>
+            <div class="fill"></div>
+            <button id="linkGlobal" class="primary">一键接入 App &amp; CLI</button>
+            <button id="linkTest">测试连通</button>
+          </div>
+          <div class="row link" style="margin-top: 8px">
+            <button id="link">复制单次命令</button>
+            <button id="unlinkGlobal">清理全局钩子</button>
+            <button id="unlink">关闭监听</button>
+          </div>
+          <p class="muted" id="claudeRoster" hidden style="margin: 8px 0 2px"></p>
+          <p class="muted" id="hint" style="margin: 8px 0 10px">
+            一键接入会自动备份并安全增量写入 ~/.claude/settings.json，同时适配 Claude Code App、CLI 与 IDE 插件；也可只复制单次启动命令。
+          </p>
+          <div class="row">
+            <select id="simulation" aria-label="模拟工作状态">
+              <option value="start">开工打招呼</option>
+              <option value="think">思考</option>
+              <option value="plan">计划模式</option>
+              <option value="todo">更新待办</option>
+              <option value="write">写代码</option>
+              <option value="run">运行命令</option>
+              <option value="read">阅读</option>
+              <option value="search">搜索</option>
+              <option value="subagent">召唤子代理</option>
+              <option value="compact">上下文压缩</option>
+              <option value="permission">等待授权确认</option>
+              <option value="wait">等待回应</option>
+              <option value="limit">额度告急</option>
+              <option value="error">出错</option>
+              <option value="done">完成</option></select
+            ><button id="demo">模拟动作</button><button id="end">停止模拟</button>
+          </div>
         </div>
         <p class="note">
           本地陪伴使用预设回复，不上传对话。<br />Clawd 400 by 风花叶 — CC BY 4.0<br />Clawd Emotes ·

@@ -505,7 +505,7 @@ function openPanel() {
     maximizable: true,
     ...pos,
     backgroundColor: night ? '#1d1a18' : '#faf7f0',
-    title: '木漏日 · Clawd',
+    title: '裹着心的光 · Clawd',
   })
   panel.setMenu(null)
   panel.setAlwaysOnTop(company.prefs.top, 'pop-up-menu')
@@ -1210,7 +1210,7 @@ async function start() {
       saved = JSON.parse(fs.readFileSync(file, 'utf8'))
     } catch {
       fs.copyFileSync(file, file + '.' + Date.now() + '.bak')
-      dialog.showErrorBox('木漏日', '存档读取失败，原文件已备份。')
+      dialog.showErrorBox('裹着心的光', '存档读取失败，原文件已备份。')
     }
   }
   monitors()
@@ -1358,7 +1358,7 @@ async function start() {
     if (kind === 'end') later()
   })
   tray = new Tray(nativeImage.createFromPath(path.join(root, 'assets/32x32.png')))
-  tray.setToolTip('木漏日 · Clawd  |  单击打开小屋')
+  tray.setToolTip('裹着心的光 · Clawd  |  单击打开小屋')
   tray.on('click', openPanel)
   tray.on('right-click', () => menu().popup())
 

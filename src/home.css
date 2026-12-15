@@ -1,14 +1,22 @@
+@font-face {
+  font-family: 'Xiaolai';
+  src: url('../assets/fonts/Xiaolai-Regular.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
-  --paper: #fbf8f0;
-  --ink: #37332e;
-  --muted: #827864;
-  --line: #e5ddcf;
-  --accent: #b94e34;
-  --peach: #fbe1ce;
-  --mint: #e1eee3;
-  --card: #fffdfa;
-  --shadow-sm: 0 2px 8px rgba(68, 46, 30, 0.06);
-  --shadow-md: 0 6px 18px rgba(68, 46, 30, 0.1);
+  --paper: #faf5ea;
+  --ink: #37312b;
+  --muted: #827662;
+  --line: #e6dccb;
+  --accent: #bf5236;
+  --peach: #fce0ca;
+  --mint: #dff0e2;
+  --card: rgba(255, 253, 248, 0.86);
+  --chrome: rgba(250, 245, 234, 0.84);
+  --shadow-sm: 0 2px 10px rgba(84, 52, 28, 0.06);
+  --shadow-md: 0 8px 22px rgba(84, 52, 28, 0.11);
 }
 * {
   box-sizing: border-box;
@@ -17,18 +25,67 @@
   display: none !important;
 }
 body {
+  position: relative;
   height: 100vh;
   margin: 0;
-  background: var(--paper);
+  background:
+    radial-gradient(120% 80% at 8% 0%, rgba(255, 219, 182, 0.42), transparent 54%),
+    radial-gradient(95% 70% at 96% 100%, rgba(252, 232, 198, 0.48), transparent 58%),
+    var(--paper);
   color: var(--ink);
   font:
-    14px/1.5 'Microsoft YaHei UI',
+    14.5px/1.55 'Xiaolai',
+    'Microsoft YaHei UI',
     'Noto Sans CJK SC',
     sans-serif;
   user-select: none;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
+  overflow: hidden;
+}
+/* Gentle "heartlight" ambient glows drifting softly behind cards */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  border-radius: 50%;
+  filter: blur(44px);
+  z-index: 0;
+  opacity: 0.55;
+  animation: heartlight-drift 14s ease-in-out infinite alternate;
+}
+body::before {
+  width: 240px;
+  height: 240px;
+  top: -70px;
+  left: -60px;
+  background: radial-gradient(circle, rgba(255, 191, 140, 0.55), transparent 72%);
+}
+body::after {
+  width: 260px;
+  height: 260px;
+  right: -80px;
+  bottom: -60px;
+  background: radial-gradient(circle, rgba(250, 214, 152, 0.48), transparent 72%);
+  animation-delay: -6s;
+}
+@keyframes heartlight-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate(22px, 16px) scale(1.12);
+    opacity: 0.68;
+  }
+}
+header,
+main,
+nav {
+  position: relative;
+  z-index: 1;
 }
 button,
 input,
@@ -37,7 +94,7 @@ select {
   color: inherit;
   border: 1px solid var(--line);
   background: #fffdf9;
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 7px 12px;
   outline-offset: 2px;
   min-width: 0;
@@ -52,14 +109,16 @@ button {
   align-items: center;
   justify-content: center;
   transition:
-    background 0.15s,
-    transform 0.12s;
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 button:hover {
-  background: #f4ebdc;
+  background: #f6ecdc;
 }
 button:active {
-  transform: translateY(2px);
+  transform: translateY(1.5px) scale(0.985);
 }
 button:disabled {
   opacity: 0.42;
@@ -71,12 +130,29 @@ select:focus {
   outline: 2px solid #d88661;
 }
 .primary {
-  background: var(--accent);
-  color: white;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #cc5b3c, #ad4329);
+  color: #fffaf5;
   border-color: transparent;
+  box-shadow: 0 4px 12px rgba(185, 78, 52, 0.28);
+}
+.primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.28) 50%, transparent 78%);
+  transform: translateX(-125%);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 .primary:hover {
-  background: #9d4029;
+  background: linear-gradient(135deg, #d46343, #9f3c24);
+  box-shadow: 0 6px 16px rgba(185, 78, 52, 0.36);
+  transform: translateY(-1px);
+}
+.primary:hover::after {
+  transform: translateX(125%);
 }
 header,
 nav,
@@ -90,26 +166,52 @@ nav,
   flex: 1;
 }
 header {
-  height: 48px;
+  height: 50px;
   -webkit-app-region: drag;
   padding: 0 12px 0 18px;
-  gap: 7px;
-  border-bottom: 1px solid rgba(130, 120, 100, 0.13);
-  background: var(--paper);
+  gap: 8px;
+  border-bottom: 1px solid rgba(130, 120, 100, 0.14);
+  background: var(--chrome);
+  backdrop-filter: blur(12px);
 }
 header img {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 8px;
   image-rendering: pixelated;
+  filter: drop-shadow(0 2px 4px rgba(185, 78, 52, 0.22));
+  animation: avatar-float 3.6s ease-in-out infinite;
+  -webkit-app-region: no-drag;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+header img:hover {
+  transform: rotate(-10deg) scale(1.12);
+}
+@keyframes avatar-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
 }
 header img.custom {
   image-rendering: auto;
 }
+header .brandName {
+  font-size: 16px;
+  letter-spacing: 0.4px;
+  background: linear-gradient(120deg, #9a3d24, #d66d43);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 header span {
-  font: 600 12px system-ui;
-  color: #8d806d;
+  font: 600 11.5px 'Xiaolai', system-ui;
+  letter-spacing: 0.3px;
+  color: #8f816d;
 }
 header button {
   padding: 6px;
@@ -1488,6 +1590,248 @@ body[data-lead='sneki'][data-theme='dark'] nav button.active {
   background: #1f3320;
   color: #6df058;
   box-shadow: inset 0 0 0 1px rgba(109, 240, 88, 0.24);
+}
+
+/* Heartlight visual polish: elevated cards, custom range sliders, staggered reveal & nav indicator */
+.panelCard {
+  margin: 12px 0;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(215, 200, 178, 0.8);
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    transform 0.2s ease;
+}
+.panelCard:hover {
+  border-color: rgba(212, 152, 118, 0.55);
+  box-shadow: var(--shadow-md);
+}
+.panelCard > .size:first-of-type,
+.panelCard > .team:first-of-type {
+  margin-top: 6px;
+}
+.panelCard > .size:last-child,
+.panelCard > .names:last-child {
+  margin-bottom: 0;
+}
+.cardLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+  color: var(--accent);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cardLabel::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.72;
+}
+.hatCard:has(#hats[hidden]) {
+  display: none;
+}
+.hatCard h2 {
+  margin-bottom: 8px;
+}
+.claudeCard .link {
+  border-top: 0;
+  margin: 0;
+  padding-top: 0;
+}
+details {
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  border-radius: 15px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.2s ease;
+}
+details:hover {
+  border-color: rgba(212, 152, 118, 0.55);
+}
+details[open] > :not(summary) {
+  animation: tab-enter 0.2s ease-out;
+}
+/* Custom tactile range slider */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: none;
+  height: 24px;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(191, 82, 54, 0.32), rgba(219, 178, 134, 0.45));
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #de6d4b, #b6472c);
+  border: 2px solid #fffdf9;
+  box-shadow: 0 2px 7px rgba(185, 78, 52, 0.42);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 3px 10px rgba(185, 78, 52, 0.52);
+}
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.04);
+}
+/* Hat button active aura + lively bounce */
+#hats button.active {
+  box-shadow:
+    0 0 0 2px rgba(191, 82, 54, 0.35),
+    0 4px 12px rgba(191, 82, 54, 0.18);
+  animation: hat-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+#hats button:hover img {
+  transform: scale(1.12) rotate(-4deg);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes hat-pop {
+  0% { transform: scale(0.92); }
+  65% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+/* Frosted bottom navigation with animated active indicator */
+nav {
+  background: var(--chrome);
+  backdrop-filter: blur(12px);
+}
+nav button {
+  position: relative;
+}
+nav button.active::after {
+  content: '';
+  position: absolute;
+  left: 26%;
+  right: 26%;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.72;
+  animation: pill-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+nav button.active i {
+  animation: nav-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes pill-in {
+  from { transform: scaleX(0.2); opacity: 0; }
+  to { transform: scaleX(1); opacity: 0.72; }
+}
+@keyframes nav-pop {
+  0% { transform: scale(0.84); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+/* Staggered card entrance on tab switch */
+section:not([hidden]) > .panelCard,
+section:not([hidden]) > .focus,
+section:not([hidden]) > #careCard,
+section:not([hidden]) > #actions,
+section:not([hidden]) > #scene,
+section:not([hidden]) > details,
+section:not([hidden]) > #switches .switchGroup {
+  animation: card-rise 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+section:not([hidden]) > :nth-child(2) { animation-delay: 25ms; }
+section:not([hidden]) > :nth-child(3) { animation-delay: 50ms; }
+section:not([hidden]) > :nth-child(4) { animation-delay: 75ms; }
+section:not([hidden]) > :nth-child(5) { animation-delay: 100ms; }
+section:not([hidden]) > :nth-child(6) { animation-delay: 120ms; }
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Dark theme heartlight ambience */
+body[data-theme='dark'] {
+  --card: rgba(38, 34, 31, 0.84);
+  --chrome: rgba(29, 26, 24, 0.86);
+  background:
+    radial-gradient(110% 75% at 10% 0%, rgba(168, 86, 52, 0.16), transparent 55%),
+    radial-gradient(90% 70% at 94% 100%, rgba(110, 74, 42, 0.16), transparent 58%),
+    var(--paper);
+}
+body[data-theme='dark']::before {
+  background: radial-gradient(circle, rgba(223, 116, 85, 0.24), transparent 72%);
+}
+body[data-theme='dark']::after {
+  background: radial-gradient(circle, rgba(196, 134, 68, 0.2), transparent 72%);
+}
+body[data-theme='dark'] header .brandName {
+  background: linear-gradient(120deg, #f7b396, #e57a58);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+body[data-theme='dark'] .panelCard {
+  border-color: rgba(82, 70, 60, 0.72);
+}
+body[data-theme='dark'] .panelCard:hover {
+  border-color: rgba(223, 116, 85, 0.45);
+}
+body[data-theme='dark'] input[type='range']::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, rgba(223, 116, 85, 0.4), rgba(92, 80, 70, 0.7));
+}
+body[data-theme='dark'] input[type='range']::-webkit-slider-thumb {
+  border-color: #26221f;
+}
+body[data-lead='sneki']::after {
+  background: radial-gradient(circle, rgba(68, 214, 44, 0.22), transparent 72%);
+}
+body[data-lead='sneki'] header .brandName {
+  background: linear-gradient(120deg, #257d1d, #44c931);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+body[data-lead='sneki'][data-theme='dark'] header .brandName {
+  background: linear-gradient(120deg, #74f560, #3bc827);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+body[data-lead='sneki'] .cardLabel {
+  color: #26781f;
+}
+body[data-lead='sneki'][data-theme='dark'] .cardLabel {
+  color: #6df058;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after,
+  header img,
+  section:not([hidden]) > *,
+  #hats button.active,
+  nav button.active::after,
+  nav button.active i {
+    animation: none !important;
+  }
 }
 
 /* Responsive window scaling (narrow 380px ~ wide / maximized) */

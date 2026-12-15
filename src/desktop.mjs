@@ -28,7 +28,7 @@ export function loginSetting(enabled) {
   return app.getLoginItemSettings(login).openAtLogin
 }
 export async function backup(panel, company, catalog, restore, savePath, gifs) {
-  const filters = [{ name: '木漏日存档', extensions: ['json'] }]
+  const filters = [{ name: '裹着心的光存档', extensions: ['json'] }]
   if (!restore) {
     const { filePath } = await dialog.showSaveDialog(panel, {
       filters,

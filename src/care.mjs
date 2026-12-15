@@ -390,7 +390,7 @@ export async function requestLlmCare(config, opts, fetchImpl = globalThis.fetch)
   const roleDesc =
     opts.persona === 'sneki'
       ? '你是桌宠「Sneki」（雷蛇小绿蛇），性格酷酷的、热心肠、嘴硬心软，偶尔带一点可爱的“嘶～”或护眼/雷蛇绿梗。'
-      : '你是桌宠「Clawd」（像素小螃蟹），性格温柔、细心、治愈，像桌角的一束木漏日。'
+      : '你是桌宠「Clawd」（像素小螃蟹），性格温柔、细心、治愈，像桌角一束裹着心的光。'
   const extra = config.personaHint ? '额外叮嘱风格：' + String(config.personaHint).slice(0, 120) : ''
   const sys = [
     roleDesc,

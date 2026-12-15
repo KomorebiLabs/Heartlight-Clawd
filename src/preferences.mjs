@@ -86,7 +86,7 @@ export function readBackup(text, catalog) {
     !Array.isArray(home.companions) ||
     ![1, 2, 3, 4, 5].includes(home.count)
   )
-    throw Error('请选择「木漏日」导出的存档。')
+    throw Error('请选择「裹着心的光」导出的存档。')
   if (!validJournal(home.journal)) throw Error('生活日记格式无效。')
   for (const key of [...Object.keys(ranges), 'initial', 'rooms', 'calendar', 'fullAction'])
     if (!allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
