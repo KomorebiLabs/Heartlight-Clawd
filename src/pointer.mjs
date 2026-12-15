@@ -87,42 +87,47 @@ export function pointer(company, point, now) {
       { size, top } = spriteBox(body)
     const dx = point.x - b.x - b.width / 2,
       dy = point.y - b.y - top - size * 0.68
-    if (a.duet || a.drag || life.asleep || life.prefs.plan || life.sessions.size || body.parked) continue
+    if (a.duet || a.drag || life.asleep || body.parked) continue
     const near = Math.abs(dx) < size * 0.68 && Math.abs(dy) < size * 0.48
+    // When perched on a chat/composer input border, stay non-intrusive even while Claude is active:
+    // sidestep out of the cursor's way when room exists, and turn gently translucent while hovered.
+    if (!p.pass && body.support?.kind === 'input') {
+      const blockingZone = Math.abs(dx) < size * 0.62 && dy > -size * 0.85 && dy < size * 0.52
+      if (blockingZone) a.inputGhostUntil = now + 400
+      else if (a.inputGhostUntil) a.inputGhostUntil = 0
+      if (
+        !body.motion &&
+        p.roam &&
+        !p.mini &&
+        Math.abs(dx) < size * 0.64 &&
+        dy > -size * 1.15 &&
+        dy < size * 0.52 &&
+        speed < 0.48 &&
+        !(now < a.inputDodgeUntil)
+      ) {
+        const avail = lane(
+          body,
+          company.actors.map((m) => m.body),
+        )
+        const leftRoom = b.x - avail.min
+        const rightRoom = avail.max - b.x
+        if (Math.max(leftRoom, rightRoom) > 20) {
+          const target =
+            leftRoom >= rightRoom
+              ? Math.max(avail.min, b.x - size * 1.25)
+              : Math.min(avail.max, b.x + size * 1.25)
+          move(a, target, company.actors, 195)
+          a.inputDodgeUntil = now + 2200
+        }
+      }
+      continue
+    }
+    if (life.prefs.plan || life.sessions.size) continue
     const canMove = p.roam && !p.mini && !body.motion && !body.support
     if (p.pass) {
       if (near && p.dodge && canMove && !(now < a.dodged)) {
         move(a, b.x + (dx > 0 ? -1 : 1) * size * 1.4, company.actors, 220)
         a.dodged = now + 1600
-      }
-      continue
-    }
-    // When perched on a chat/composer input border, gently sidestep away from a resting cursor
-    // above the pet so it never blocks reading messages, while staying on the input ledge.
-    if (
-      body.support?.kind === 'input' &&
-      !body.motion &&
-      p.roam &&
-      !p.mini &&
-      Math.abs(dx) < size * 0.56 &&
-      dy < -size * 0.08 &&
-      dy > -size * 1.1 &&
-      speed < 0.45 &&
-      !(now < a.inputDodgeUntil)
-    ) {
-      const avail = lane(
-        body,
-        company.actors.map((m) => m.body),
-      )
-      const leftRoom = b.x - avail.min
-      const rightRoom = avail.max - b.x
-      if (Math.max(leftRoom, rightRoom) > 20) {
-        const target =
-          leftRoom >= rightRoom
-            ? Math.max(avail.min, b.x - size * 1.25)
-            : Math.min(avail.max, b.x + size * 1.25)
-        move(a, target, company.actors, 190)
-        a.inputDodgeUntil = now + 2200
       }
       continue
     }

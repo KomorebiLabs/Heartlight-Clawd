@@ -42,16 +42,26 @@ export class MiniSubagentWindows {
       }
     }
     const y = area.y + 8
-    const floorY =
-      inputRect && inputRect.y - SIZE >= area.y + 40
-        ? Math.min(area.y + area.height - SIZE, Math.round(inputRect.y - SIZE + 4))
-        : area.y + area.height - SIZE
+    const onInput = !!(inputRect && inputRect.y - SIZE >= area.y + 40)
+    const floorY = onInput
+      ? Math.min(area.y + area.height - SIZE, Math.round(inputRect.y - SIZE + 4))
+      : area.y + area.height - SIZE
+    const relX =
+      onInput && inputRect.width > SIZE + 16
+        ? clamp((x - inputRect.x) / (inputRect.width - SIZE), 0.04, 0.96)
+        : 0.5
+    const winId = onInput ? String(anchorActor.inputLedge.id || '').replace(/^input:/, '') : ''
     const mini = {
       id,
       x,
       y,
       floorY,
       area,
+      onInput,
+      winId,
+      relX,
+      inputX: onInput ? inputRect.x : 0,
+      inputW: onInput ? inputRect.width : 0,
       vx: (Math.random() - 0.5) * 160,
       vy: 40,
       angle: (Math.random() - 0.5) * 40,
@@ -89,6 +99,34 @@ export class MiniSubagentWindows {
     })
     this.minis.set(id, mini)
     return true
+  }
+  syncInput(inputRect) {
+    if (!this.minis.size) return
+    const nextWinId = inputRect ? String(inputRect.winId || inputRect.app || 'focus') : ''
+    const surfaceY = inputRect ? (inputRect.framed ? inputRect.y : inputRect.y - 10) : null
+    for (const m of this.minis.values()) {
+      if (!m.onInput || m.leavingAt != null) continue
+      const area = m.area
+      if (inputRect && m.winId && nextWinId === m.winId && surfaceY - SIZE >= area.y + 40) {
+        const minX = Math.max(area.x + 8, inputRect.x + 8)
+        const maxX = Math.min(area.x + area.width - SIZE - 8, inputRect.x + inputRect.width - SIZE - 8)
+        m.inputX = inputRect.x
+        m.inputW = inputRect.width
+        m.floorY = Math.min(area.y + area.height - SIZE, Math.round(surfaceY - SIZE + 4))
+        if (m.working) {
+          m.x = clamp(inputRect.x + m.relX * Math.max(0, inputRect.width - SIZE), minX, Math.max(minX, maxX))
+        }
+      } else {
+        // Host input vanished or switched windows -> gracefully drop to desktop floor.
+        m.onInput = false
+        m.floorY = area.y + area.height - SIZE
+        if (m.working && m.y < m.floorY - 2) {
+          m.working = false
+          m.bounced = true
+          m.vy = 40
+        }
+      }
+    }
   }
   dismiss(id, now) {
     const mini = this.minis.get(id)
@@ -131,7 +169,12 @@ export class MiniSubagentWindows {
           continue
         }
       } else if (!m.working) {
-        m.x = clamp(m.x + m.vx * dt, m.area.x + 8, m.area.x + m.area.width - SIZE - 8)
+        const boundMin = m.onInput && m.inputW > SIZE + 16 ? Math.max(m.area.x + 8, m.inputX + 8) : m.area.x + 8
+        const boundMax =
+          m.onInput && m.inputW > SIZE + 16
+            ? Math.min(m.area.x + m.area.width - SIZE - 8, m.inputX + m.inputW - SIZE - 8)
+            : m.area.x + m.area.width - SIZE - 8
+        m.x = clamp(m.x + m.vx * dt, boundMin, Math.max(boundMin, boundMax))
         m.y += m.vy * dt
         m.vy += 2200 * dt
         m.angle += m.angVel * dt
@@ -148,8 +191,15 @@ export class MiniSubagentWindows {
             m.angle = 0
             m.angVel = 0
             m.working = true
+            if (m.onInput && m.inputW > SIZE) {
+              m.relX = clamp((m.x - m.inputX) / (m.inputW - SIZE), 0, 1)
+            }
           }
         }
+      } else if (m.working && Math.abs(m.y - m.floorY) > 0.5) {
+        // Smoothly follow input box vertical growth / drag.
+        const diff = m.floorY - m.y
+        m.y = Math.abs(diff) <= 1.5 ? m.floorY : m.y + diff * Math.min(1, dt * 18)
       }
       const bx = Math.round(m.x)
       const by = Math.round(m.y)

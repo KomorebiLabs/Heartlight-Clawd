@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { clamp } from './geometry.mjs'
 
+export const INPUT_GRACE_MS = 1400
+
 export const CODING_APPS = new Set([
   'claude',
   'code',
@@ -34,6 +36,67 @@ export function matchesInputMode(app, mode = 'claude') {
   return CODING_APPS.has(norm) || norm.includes('claude')
 }
 
+// Convert physical screen pixels to Electron DIP accurately across mixed-DPI monitors.
+export function dipRectFromPhysical(screen, raw) {
+  if (!raw) return null
+  if (!screen) return { x: raw.x, y: raw.y, width: raw.width, height: raw.height }
+  if (typeof screen.getAllDisplays === 'function') {
+    const displays = screen.getAllDisplays() || []
+    if (displays.length > 1) {
+      const cx = raw.x + raw.width / 2
+      const cy = raw.y + raw.height / 2
+      for (const d of displays) {
+        const sf = d.scaleFactor || 1
+        const b = d.bounds
+        if (!b) continue
+        const px = b.x * sf
+        const py = b.y * sf
+        const pw = b.width * sf
+        const ph = b.height * sf
+        if (cx >= px && cx <= px + pw && cy >= py && cy <= py + ph) {
+          return {
+            x: Math.round(b.x + (raw.x - px) / sf),
+            y: Math.round(b.y + (raw.y - py) / sf),
+            width: Math.max(1, Math.round(raw.width / sf)),
+            height: Math.max(1, Math.round(raw.height / sf)),
+          }
+        }
+      }
+    }
+  }
+  if (typeof screen.screenToDipRect === 'function') {
+    return screen.screenToDipRect(null, raw)
+  }
+  return { x: raw.x, y: raw.y, width: raw.width, height: raw.height }
+}
+
+// How many pets fit comfortably on this input box without crowding buttons or overlapping.
+export function inputCapacity(ledge, spriteSize = 112, teamCount = 2) {
+  if (!ledge) return 0
+  const span = ledge.max - ledge.min
+  if (span < spriteSize * 2.1) return Math.min(1, teamCount)
+  return Math.min(2, teamCount)
+}
+
+// Preferred landing X on an input ledge ('sides' puts dual mascots as left/right guardians).
+export function inputPerchSpot(ledge, slotIndex = 0, align = 'sides', spriteSize = 112) {
+  const span = Math.max(0, ledge.max - ledge.min)
+  const inset = Math.min(18, Math.round(span * 0.08))
+  const leftSpot = clamp(ledge.min + inset, ledge.min, ledge.max)
+  const rightSpot = clamp(ledge.max - inset, ledge.min, ledge.max)
+  const step = Math.round(spriteSize * 1.12)
+  if (align === 'left') {
+    return clamp(leftSpot + slotIndex * step, ledge.min, ledge.max)
+  }
+  if (align === 'right') {
+    return clamp(rightSpot - slotIndex * step, ledge.min, ledge.max)
+  }
+  // 'sides': first pet guards the right edge, second guards the left edge (if wide enough).
+  if (slotIndex === 0) return rightSpot
+  if (span >= spriteSize * 2.1) return leftSpot
+  return clamp(rightSpot - step, ledge.min, ledge.max)
+}
+
 // Convert a DIP input-box rectangle into a physics perch ledge aligned with its top border.
 export function inputLedgeFor(rect, area, b) {
   if (!rect || !area || !b) return null
@@ -60,7 +123,13 @@ export function inputLedgeFor(rect, area, b) {
     max,
     y,
     clearance,
-    rect: { id: 'input:' + (rect.winId || rect.app || 'focus'), x: rect.x, y: surfaceY, width: rect.width, height: rect.height },
+    rect: {
+      id: 'input:' + (rect.winId || rect.app || 'focus'),
+      x: rect.x,
+      y: surfaceY,
+      width: rect.width,
+      height: rect.height,
+    },
   }
 }
 
@@ -69,10 +138,12 @@ export class InputProbe {
     this.screen = screen
     this.platform = options.platform || process.platform
     this.script = options.script || fileURLToPath(new URL('uia-probe.ps1', import.meta.url))
+    this.graceMs = options.graceMs ?? INPUT_GRACE_MS
     this.child = null
     this.inflight = false
     this.buffer = ''
     this.latest = null
+    this.missedAt = 0
     this.lastPoll = 0
     this.failed = false
   }
@@ -108,32 +179,70 @@ export class InputProbe {
       this.failed = true
     }
   }
-  parse(line) {
+  parse(line, now = Date.now()) {
     if (!line) return
     try {
       const msg = JSON.parse(line)
       if (!msg?.ok || !Number.isFinite(msg.x) || !Number.isFinite(msg.y)) {
-        this.latest = null
+        if (!this.missedAt) this.missedAt = now
         return
       }
-      const dip = this.screen
-        ? this.screen.screenToDipRect(null, { x: msg.x, y: msg.y, width: msg.w, height: msg.h })
-        : { x: msg.x, y: msg.y, width: msg.w, height: msg.h }
+      const dip = dipRectFromPhysical(this.screen, { x: msg.x, y: msg.y, width: msg.w, height: msg.h })
+      const winId = msg.winId || ''
+      const app = msg.app || ''
+      const framed = !!msg.framed
+      this.missedAt = 0
+      // Suppress <= 2px subpixel UIA jitter on the same input box.
+      if (
+        this.latest &&
+        this.latest.winId === winId &&
+        this.latest.app === app &&
+        this.latest.framed === framed &&
+        Math.abs(dip.x - this.latest.x) <= 2 &&
+        Math.abs(dip.y - this.latest.y) <= 2 &&
+        Math.abs(dip.width - this.latest.width) <= 2 &&
+        Math.abs(dip.height - this.latest.height) <= 2
+      ) {
+        this.latest = { ...this.latest, at: now, grace: false }
+        return
+      }
       this.latest = {
         ...dip,
-        app: msg.app || '',
-        winId: msg.winId || '',
-        framed: !!msg.framed,
-        at: Date.now(),
+        app,
+        winId,
+        framed,
+        at: now,
+        grace: false,
       }
     } catch {
-      this.latest = null
+      if (!this.missedAt) this.missedAt = now
     }
   }
-  poll(now, mode = 'claude', intervalMs = 340) {
+  resolve(now, mode = 'claude', activeWinId = null) {
+    if (!this.latest) return null
+    if (activeWinId != null && this.latest.winId && String(activeWinId) !== String(this.latest.winId)) {
+      this.latest = null
+      this.missedAt = 0
+      return null
+    }
+    if (this.missedAt) {
+      const sameWindow = activeWinId != null && this.latest.winId && String(activeWinId) === String(this.latest.winId)
+      if (!sameWindow || now - this.missedAt > this.graceMs) {
+        this.latest = null
+        this.missedAt = 0
+        return null
+      }
+      if (!matchesInputMode(this.latest.app, mode)) return null
+      return { ...this.latest, grace: true }
+    }
+    if (now - this.latest.at > 4000) return null
+    return matchesInputMode(this.latest.app, mode) ? this.latest : null
+  }
+  poll(now, mode = 'claude', intervalMs = 340, activeWinId = null) {
     if (!mode || mode === 'off' || this.platform !== 'win32') {
       if (this.child) this.stop()
       this.latest = null
+      this.missedAt = 0
       return null
     }
     this.ensure()
@@ -146,12 +255,12 @@ export class InputProbe {
         this.stop()
       }
     }
-    if (!this.latest || now - this.latest.at > 4000) return null
-    return matchesInputMode(this.latest.app, mode) ? this.latest : null
+    return this.resolve(now, mode, activeWinId)
   }
   stop() {
     this.inflight = false
     this.latest = null
+    this.missedAt = 0
     if (this.child) {
       try {
         this.child.kill()

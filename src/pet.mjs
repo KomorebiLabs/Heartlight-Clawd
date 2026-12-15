@@ -83,9 +83,11 @@ window.desk.onState((state) => {
   actor.classList.toggle('cling-left', view.clingSide === 'left')
   actor.classList.toggle('cling-right', view.clingSide === 'right')
   actor.classList.toggle('cling-ceiling', view.clingSide === 'ceiling')
+  actor.classList.toggle('input-ghost', !!state.ghost)
   const bloat = Math.max(0, Math.min(1, Number(state.bloat) || 0))
   actor.style.setProperty('--bloat-x', (1 + bloat * 0.24).toFixed(3))
   actor.style.setProperty('--bloat-y', (1 + bloat * 0.06).toFixed(3))
+  actor.style.setProperty('--perch-scale', state.inputCompact ? '0.84' : '1')
   $('spark').classList.toggle('sneki', prefs.persona === 'sneki')
   $('hearts').hidden = !view.hearts
   $('thinkDots').hidden = !state.thinking
@@ -102,8 +104,17 @@ window.desk.onState((state) => {
   const shadow = $('shadow')
   shadow.hidden = state.shadow === 'none'
   shadow.classList.toggle('air', state.shadow === 'air')
+  shadow.classList.toggle('input', state.shadow === 'input')
   stage.show(state)
 })
+const talkEl = $('talk')
+if (talkEl) {
+  talkEl.onpointerdown = (e) => e.stopPropagation()
+  talkEl.onclick = (e) => {
+    e.stopPropagation()
+    stage.dismissTalk?.()
+  }
+}
 window.desk.onLook((x, y) => {
   eyes.style.transform = 'translate(' + x * 0.083 + 'px,' + y * 0.095 + 'px)'
   body.style.transform = 'translate(' + x * 0.042 + 'px,' + y * 0.028 + 'px)'

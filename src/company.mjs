@@ -1,7 +1,7 @@
 import { field, platforms, avoid } from './room.mjs'
 import { visit, outing, checkVisits, sit, settle } from './visits.mjs'
 import { exposed, explore, screenClimb, transit, collide } from './explore.mjs'
-import { inputLedgeFor } from './input-probe.mjs'
+import { inputLedgeFor, inputCapacity, inputPerchSpot } from './input-probe.mjs'
 import { followLedge, windowPose } from './window-motion.mjs'
 import { sampleDrag, dragTilt } from './pointer.mjs'
 import { Ambient } from './ambient.mjs'
@@ -621,20 +621,31 @@ export class Company {
     a.ledge = a.ledges[0]
   }
   setInputRect(rect, now) {
-    const key = rect ? [rect.winId, rect.app, rect.x, rect.y, rect.width, rect.height].join(',') : ''
+    const key = rect ? [rect.winId, rect.app, rect.x, rect.y, rect.width, rect.height, !!rect.framed].join(',') : ''
     if (this.inputKey === key) return
+    const prevWinId = this.inputRect?.winId
     this.inputKey = key
     this.inputRect = rect || null
     this.inputStable = now
+    if (!rect || rect.winId !== prevWinId) this.offeredInput = new Set()
     for (const a of this.actors) {
       const prev = a.body.support
       this.updateLedges(a)
       if (prev?.kind === 'input') {
         const next = a.inputLedge && a.inputLedge.id === prev.id ? a.inputLedge : null
+        const prevY = a.body.b.y
         a.body.follow(next)
+        if (next) {
+          const dy = next.y - prevY
+          // Smooth visual glide when the input box itself grows or shrinks during multi-line typing.
+          if (Math.abs(dy) >= 3 && Math.abs(dy) <= 160) {
+            a.inputLift = clamp((a.inputLift || 0) + dy, -140, 140)
+          }
+        } else {
+          a.inputLift = 0
+        }
       }
     }
-    if (!rect) this.offeredInput = null
   }
   // An active window is offered once after it settles. Changing focus does not
   // continuously drag the whole group across the user's work.
@@ -694,7 +705,7 @@ export class Company {
   }
   offer(now) {
     const p = this.prefs
-    // Priority 1: Perch on a focused Claude / chat input box border (right side preferred).
+    // Priority 1: Perch on a focused Claude / chat input box border with smart capacity & alignment.
     if (
       this.inputRect &&
       p.inputPerch !== 'off' &&
@@ -704,9 +715,17 @@ export class Company {
       !p.focusEnd &&
       now - (this.inputStable || 0) >= 420
     ) {
-      let perchedCount = this.actors.filter((m) => m.body.support?.kind === 'input').length
-      const maxOnInput = Math.min(2, this.actors.length)
+      const perchedCount = this.actors.filter(
+        (m) => m.body.support?.kind === 'input' || (m.body.motion?.type === 'hop' && m.body.motion.kind === 'input'),
+      ).length
+      const sampleActor = this.actors.find((m) => m.inputLedge)
+      const spriteSize = sampleActor ? sampleActor.body.b.height - 64 : 112
+      const maxOnInput = sampleActor
+        ? inputCapacity(sampleActor.inputLedge, spriteSize, this.actors.length)
+        : 0
       if (perchedCount < maxOnInput) {
+        if (!(this.offeredInput instanceof Set)) this.offeredInput = new Set()
+        const align = p.inputPerchAlign || 'sides'
         for (const a of this.actors) {
           const { body, life, inputLedge } = a
           if (
@@ -722,12 +741,12 @@ export class Company {
             now < a.manualUntil
           )
             continue
-          const prefX = perchedCount === 0 ? inputLedge.max : Math.max(inputLedge.min, inputLedge.max - (body.b.height - 64) * 1.15)
+          const prefX = inputPerchSpot(inputLedge, perchedCount, align, body.b.height - 64)
           const x = landingSpot(a, this.actors, inputLedge, prefX, inputLedge.y)
           if (x === undefined) continue
           const inputOfferKey = inputLedge.id + ':' + a.id
-          if (this.offeredInput === inputOfferKey) continue
-          this.offeredInput = inputOfferKey
+          if (this.offeredInput.has(inputOfferKey)) continue
+          this.offeredInput.add(inputOfferKey)
           life.routine = null
           body.jump(inputLedge, x, now)
           return
@@ -1024,6 +1043,13 @@ export class Company {
         resting: !!body.motion?.purpose || !!a.duet || (!!body.motion && body.motion.type !== 'walk'),
       })
       a.view = view
+      if (a.inputLift && !a.drag && body.support?.kind === 'input') {
+        a.inputLift *= Math.exp(-dt * 18)
+        if (Math.abs(a.inputLift) < 0.5) a.inputLift = 0
+        else view.lift = (view.lift || 0) + Math.round(a.inputLift)
+      } else if (a.inputLift) {
+        a.inputLift = 0
+      }
       if (a.drag?.grip) view.grip = a.drag.grip
       if (a.drag) {
         const lean = dragTilt(a.drag, now)

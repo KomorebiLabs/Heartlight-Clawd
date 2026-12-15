@@ -62,6 +62,8 @@ export const defaults = {
   contextBloat: true,
   longTaskBubble: true,
   inputPerch: 'claude',
+  inputPerchAlign: 'sides',
+  inputPerchCompact: true,
   hat: '',
   nap: false,
   mini: false,

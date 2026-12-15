@@ -4,7 +4,7 @@ import { measureGif } from './gif-fit.mjs'
 export function poses(actor, pose, idle, hat) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let image = pose.querySelector('#art')
-  let shown, pending, motion, lastSerial, lastFacing, current, blend
+  let shown, pending, motion, lastSerial, lastFacing, current, blend, dismissedTalkKey
   function clearBlend() {
     if (!blend) return
     blend.enter.cancel()
@@ -85,7 +85,13 @@ export function poses(actor, pose, idle, hat) {
     if (!hat.hidden && hat.getAttribute('src') !== '../assets/' + prefs.hat + '.svg')
       hat.src = '../assets/' + prefs.hat + '.svg'
     const talk = document.getElementById('talk')
-    talk.hidden = prefs.quiet || !view.text || layout.top < 60
+    const talkKey = view.text ? (view.serial || '') + ':' + view.text : ''
+    if (!talkKey || talkKey !== dismissedTalkKey) {
+      if (!talkKey) dismissedTalkKey = ''
+      talk.hidden = prefs.quiet || !view.text || layout.top < 60
+    } else {
+      talk.hidden = true
+    }
     talk.classList.toggle('night', !!prefs.night)
     talk.classList.toggle('sneki', prefs.persona === 'sneki')
     talk.classList.toggle('care', !!view.care)
@@ -224,5 +230,11 @@ export function poses(actor, pose, idle, hat) {
       show({ ...current, impact: 0, launch: false })
     }
   }
-  return { show, visibility }
+  function dismissTalk() {
+    const view = current?.view
+    if (view?.text) dismissedTalkKey = (view.serial || '') + ':' + view.text
+    const talk = document.getElementById('talk')
+    if (talk) talk.hidden = true
+  }
+  return { show, visibility, dismissTalk }
 }

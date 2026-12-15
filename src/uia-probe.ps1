@@ -81,14 +81,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       } catch {}
     }
 
-    # For Claude Desktop, also locate the visible bottom composer input even before click-focus.
-    if ($null -eq $found -and $app -eq 'claude') {
+    # For Claude Desktop & Electron AI IDEs, also locate the visible bottom composer input
+    # even when focus temporarily shifts to chat history or sidebar.
+    $composerApps = @('claude', 'cursor', 'code', 'code-insiders', 'windsurf', 'antigravity')
+    if ($null -eq $found -and ($composerApps -contains $app)) {
       try {
         $winEl = [System.Windows.Automation.AutomationElement]::FromHandle($fg)
         if ($null -ne $winEl) {
           $cands = $winEl.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editOrDoc)
           $bestY = -1
+          $checked = 0
           foreach ($c in $cands) {
+            $checked++
+            if ($checked -gt 160) { break }
             try {
               if ($c.Current.IsOffscreen) { continue }
               $r = $c.Current.BoundingRectangle

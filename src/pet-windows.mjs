@@ -267,7 +267,10 @@ export class PetWindows {
         : ''
     const edgeHidden = !!(a.view.peek || a.view.sidePeek || a.view.conceal || a.view.clingSide || m?.type === 'climb' || m?.type === 'cling')
     const airborne = !!(a.drag || m?.type === 'air' || m?.type === 'hop' || m?.type === 'travel')
-    const shadow = edgeHidden ? 'none' : airborne ? 'air' : 'ground'
+    const onInput = a.body.support?.kind === 'input'
+    const shadow = edgeHidden ? 'none' : airborne ? 'air' : onInput ? 'input' : 'ground'
+    const inputCompact = !a.drag && onInput && p.inputPerchCompact !== false
+    const ghost = !a.drag && onInput && (a.inputGhostUntil || 0) > Date.now()
     const thinking =
       !quiet &&
       !p.eco &&
@@ -284,6 +287,8 @@ export class PetWindows {
       !!cue ||
       entry.signalTone !== signalTone ||
       entry.shadow !== shadow ||
+      entry.inputCompact !== inputCompact ||
+      entry.ghost !== ghost ||
       entry.thinking !== thinking ||
       entry.bloat !== bloat ||
       entry.night !== night
@@ -291,6 +296,8 @@ export class PetWindows {
     entry.still = still
     entry.signalTone = signalTone
     entry.shadow = shadow
+    entry.inputCompact = inputCompact
+    entry.ghost = ghost
     entry.thinking = thinking
     entry.bloat = bloat
     entry.night = night
@@ -355,6 +362,8 @@ export class PetWindows {
       cue,
       signalTone,
       shadow,
+      inputCompact,
+      ghost,
       thinking,
       bloat,
       still,

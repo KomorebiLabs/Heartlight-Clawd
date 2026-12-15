@@ -71,6 +71,7 @@ const switches = {
   claudePermBubble: '桌面气泡批复 Claude 权限',
   contextBloat: '上下文越长桌宠越吃撑（压缩变瘦）',
   longTaskBubble: 'Claude 长任务完成播报（≥30秒）',
+  inputPerchCompact: '站在输入框时精致微缩（防挡字）',
 }
 for (const [key, text] of Object.entries(switches)) {
   const label = document.createElement('label')

@@ -139,7 +139,9 @@ const minis = new MiniSubagentWindows(
   path.join(src, 'mini.html'),
 )
 let lastMiniStep = Date.now(),
-  windowMovingUntil = 0
+  windowMovingUntil = 0,
+  windowTranslatingUntil = 0,
+  windowResizingUntil = 0
 
 const hasWindowPerch = () =>
   !!company?.actors.some((a) => ['roof', 'sill', 'input'].includes(a.body.support?.kind))
@@ -170,16 +172,16 @@ function refresh(force = false, readyActor) {
     lastSample = now
     const prevRect = company.rect
     const rect = readWindow()
-    if (
-      rect &&
-      prevRect &&
-      rect.id === prevRect.id &&
-      (rect.x !== prevRect.x ||
-        rect.y !== prevRect.y ||
-        rect.width !== prevRect.width ||
-        rect.height !== prevRect.height)
-    ) {
-      windowMovingUntil = now + 480
+    if (rect && prevRect && rect.id === prevRect.id) {
+      const moved = rect.x !== prevRect.x || rect.y !== prevRect.y
+      const resized = rect.width !== prevRect.width || rect.height !== prevRect.height
+      if (moved || resized) windowMovingUntil = now + 480
+      if (resized) {
+        windowResizingUntil = now + 520
+        windowTranslatingUntil = 0
+      } else if (moved) {
+        windowTranslatingUntil = now + 420
+      }
     }
     company.fullscreen =
       !!rect && p.fullQuiet && coversDisplay(rect, screen.getDisplayMatching(rect).bounds)
@@ -213,15 +215,22 @@ function refresh(force = false, readyActor) {
       manualHidden || p.mode === 'present' || company.presence.parked || p.paused || !p.gravity
         ? 'off'
         : p.inputPerch || 'claude'
-    // While actively dragging the host window, surface() translates inputRect 1:1 at 60 Hz;
-    // skip stale UIA overwrite until the drag settles to prevent rubber-banding.
-    const lockedToMovingWin =
-      now < windowMovingUntil && company.inputRect && company.rect && company.inputRect.winId === company.rect.id
-    if (!lockedToMovingWin) {
-      const inputRect = inputProbe.poll(now, mode, eco ? 600 : 320)
+    // While purely translating the host window (width/height unchanged), surface() translates
+    // inputRect 1:1 at 60 Hz; skip stale UIA overwrite until translation settles.
+    // During window resize, speed up UIA polling so the input box tracks smoothly without floating.
+    const lockedToTranslatingWin =
+      now < windowTranslatingUntil &&
+      now >= windowResizingUntil &&
+      company.inputRect &&
+      company.rect &&
+      company.inputRect.winId === company.rect.id
+    if (!lockedToTranslatingWin) {
+      const probeGap = now < windowResizingUntil ? (eco ? 240 : 110) : eco ? 600 : 320
+      const inputRect = inputProbe.poll(now, mode, probeGap, company.rect?.id ?? null)
       company.setInputRect(inputRect, now)
     }
   }
+  minis.syncInput(company.inputRect)
   company.tick(now, manualHidden)
   const hide = manualHidden || company.presence.state === 'present'
   if (pets.hidden !== hide) {
@@ -394,7 +403,16 @@ function trackCursor(now, moved) {
     lastLook = now
     const point = screen.getCursorScreenPoint()
     if (!moved && point.x === company.cursor?.x && point.y === company.cursor.y) return
+    const prevGhost = company.actors.map((a) => (a.inputGhostUntil || 0) > now)
     pointer(company, point, now)
+    const nightTheme = resolveTheme(p.theme, now, nativeTheme.shouldUseDarkColors) === 'dark'
+    const viewPrefs = runtimePrefs(p)
+    company.actors.forEach((a, i) => {
+      const nowGhost = (a.inputGhostUntil || 0) > now
+      if (nowGhost !== prevGhost[i]) {
+        pets.render(a, viewPrefs, false, presence.parked, presence.calm, nightTheme)
+      }
+    })
     pets.look(point, now, p.strokes && !p.pass && !presence.parked, (a, level) => {
       if (level === 'love') {
         company.interact(a, 'stroke', null, now)
@@ -568,6 +586,9 @@ function change(key, value) {
   if (key === 'inputPerch' && value === 'off') {
     inputProbe?.stop()
     company.setInputRect(null, now)
+  }
+  if (key === 'inputPerchAlign') {
+    company.offeredInput = new Set()
   }
   if (!p.fullQuiet) company.fullscreen = false
   if (!p.perch || !p.gravity) company.surface(null, now)
