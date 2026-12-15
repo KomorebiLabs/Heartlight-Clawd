@@ -14,6 +14,29 @@ export const hats = {
   'santa-hat': '圣诞帽',
   'pumpkin-hat': '南瓜帽',
   'top-hat': '小礼帽',
+  crown: '小皇冠',
+  sprout: '小嫩芽',
+  'cat-ears': '小猫耳',
+  headphones: '电竞耳机',
+  'grad-cap': '学士帽',
+  beret: '法式贝雷帽',
+  beanie: '针织冷帽',
+  cap: '街头棒球帽',
+  'chef-hat': '小厨师帽',
+  'razer-band': '雷蛇发带',
+}
+const hatLines = {
+  '': '摘掉帽子，透透气好清爽～',
+  crown: '今天本王亲自督战写代码！',
+  sprout: '发呆太久，头上长出小嫩芽啦～',
+  'cat-ears': '喵呜～小猫耳适配度满分！',
+  headphones: '戴上耳机，准备开 Vibe Coding！',
+  'grad-cap': '学霸模式已就绪，论文代码全拿下！',
+  beret: '文艺小画家上线，今天写优雅代码～',
+  beanie: '软乎乎的针织帽，书房里好暖和。',
+  cap: '反戴棒球帽，街头极客风拉满！',
+  'chef-hat': '大厨就位，今天想吃什么点心？',
+  'razer-band': '雷蛇联名发带，和 Sneki 组个绿光双排！',
 }
 export const defaults = {
   name: 'Clawd',
@@ -321,7 +344,7 @@ export class Life {
         )
         break
       case 'hat':
-        this.show('idle', personaLine(p, 'hat', '这顶怎么样？'), now, 8000)
+        this.show('idle', hatLines[p.hat] || personaLine(p, 'hat', '这顶怎么样？'), now, 8000)
         break
       case 'land':
         this.show('idle', landingLine(p, 'land', this.random), now, 2600)

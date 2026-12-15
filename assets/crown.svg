@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Royal crown — pixel art (14x8 grid). Three peaks, warm gold shading, ruby & sapphire gems. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 8" shape-rendering="crispEdges" width="14" height="8">
+  <g fill="#ffe066">
+    <rect x="1" y="0" width="2" height="1"/>
+    <rect x="6" y="0" width="2" height="1"/>
+    <rect x="11" y="0" width="2" height="1"/>
+    <rect x="1" y="1" width="2" height="2"/>
+    <rect x="6" y="1" width="2" height="2"/>
+    <rect x="11" y="1" width="2" height="2"/>
+    <rect x="1" y="3" width="12" height="2"/>
+  </g>
+  <g fill="#f0b429">
+    <rect x="1" y="5" width="12" height="2"/>
+    <rect x="2" y="2" width="1" height="1"/>
+    <rect x="7" y="2" width="1" height="1"/>
+    <rect x="12" y="2" width="1" height="1"/>
+  </g>
+  <rect x="1" y="7" width="12" height="1" fill="#b87d14"/>
+  <rect x="6" y="4" width="2" height="2" fill="#e03e36"/>
+  <rect x="3" y="5" width="1" height="1" fill="#3a86ff"/>
+  <rect x="10" y="5" width="1" height="1" fill="#3a86ff"/>
+  <rect x="6" y="4" width="1" height="1" fill="#ff9e99"/>
+</svg>

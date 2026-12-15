@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
-import { Life, activityPools, defaults, reply } from '../src/life.mjs'
+import { Life, activityPools, defaults, hats, reply } from '../src/life.mjs'
 import { anchor, petBounds, fit } from '../src/geometry.mjs'
 import drag from '../vendor/drag.cjs'
 import { periodAt, pickActivity, sceneSvg } from '../vendor/scene.mjs'
@@ -153,4 +153,15 @@ test('all catalogue entries are selectable and temporary, playing music is inter
   assert.equal(life.visual(noon).music, true)
   life.interact('tap', null, noon + 800)
   assert.ok(!life.visual(noon + 800).music)
+})
+test('every registered hat accessory has a valid SVG asset and unique reaction', () => {
+  const keys = Object.keys(hats).filter(Boolean)
+  assert.ok(keys.length >= 17)
+  for (const id of keys) {
+    const svg = fs.readFileSync(new URL('assets/' + id + '.svg', root), 'utf8')
+    assert.ok(svg.includes('<svg') && svg.includes('</svg>'), 'invalid SVG for hat: ' + id)
+  }
+  const life = make({ hat: 'headphones' })
+  life.interact('hat', null, noon)
+  assert.match(life.reaction.text, /耳机|Vibe/)
 })

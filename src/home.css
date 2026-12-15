@@ -551,17 +551,27 @@ canvas {
 }
 #hats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-  gap: 5px;
-  margin: 9px 0;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+  margin: 9px 0 12px;
 }
 #hats button {
   padding: 5px;
-  height: 42px;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+#hats button:hover {
+  transform: translateY(-2px);
 }
 #hats img {
-  width: 30px;
+  width: 32px;
   max-height: 30px;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 .size {

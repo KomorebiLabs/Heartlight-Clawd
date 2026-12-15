@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chef toque — pixel art (14x10 grid). Puffy cream cloud crown with crisp pleats. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 10" shape-rendering="crispEdges" width="14" height="10">
+  <g fill="#fbf9f3">
+    <rect x="4" y="0" width="6" height="1"/>
+    <rect x="2" y="1" width="10" height="2"/>
+    <rect x="1" y="2" width="12" height="3"/>
+    <rect x="2" y="5" width="10" height="2"/>
+    <rect x="3" y="7" width="8" height="3"/>
+  </g>
+  <g fill="#ded7ca">
+    <rect x="4" y="2" width="1" height="3"/>
+    <rect x="7" y="1" width="1" height="4"/>
+    <rect x="10" y="2" width="1" height="3"/>
+    <rect x="3" y="7" width="8" height="1"/>
+    <rect x="3" y="9" width="8" height="1"/>
+  </g>
+  <rect x="3" y="8" width="8" height="1" fill="#efe9dd"/>
+</svg>

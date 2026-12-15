@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Knit beanie — pixel art (14x9 grid). Warm caramel & cream stripes with pompom and ribbed cuff. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 9" shape-rendering="crispEdges" width="14" height="9">
+  <rect x="6" y="0" width="2" height="2" fill="#f7eedc"/>
+  <g fill="#c96b3b">
+    <rect x="4" y="2" width="6" height="1"/>
+    <rect x="3" y="3" width="8" height="1"/>
+    <rect x="2" y="4" width="10" height="2"/>
+  </g>
+  <rect x="2" y="4" width="10" height="1" fill="#f5e6cc"/>
+  <rect x="1" y="6" width="12" height="3" fill="#a85028"/>
+  <g fill="#8c3f1d">
+    <rect x="3" y="6" width="1" height="3"/>
+    <rect x="6" y="6" width="1" height="3"/>
+    <rect x="9" y="6" width="1" height="3"/>
+    <rect x="11" y="6" width="1" height="3"/>
+  </g>
+</svg>

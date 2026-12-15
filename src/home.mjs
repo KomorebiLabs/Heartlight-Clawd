@@ -482,6 +482,8 @@ window.desk.onState((next) => {
     else if (document.activeElement !== input) input.value = v
   })
   all('[data-hat]').forEach((b) => b.classList.toggle('active', b.dataset.hat === p.hat))
+  const hatSub = $('hatTitle')?.querySelector('small')
+  if (hatSub) hatSub.textContent = (hats[p.hat] ? '当前：' + hats[p.hat] + ' · ' : '') + '站立发呆时佩戴'
   updateGallery?.(p)
   tick()
 })
