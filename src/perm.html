@@ -55,6 +55,11 @@
         background: #e05246;
         flex-shrink: 0;
         box-shadow: 0 0 6px #e05246aa;
+        animation: dot-pulse 1.5s ease-in-out infinite;
+      }
+      @keyframes dot-pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.25); opacity: 0.72; }
       }
       .title {
         font-weight: 700;
@@ -168,8 +173,8 @@
       <div class="meta" id="meta">关闭此框将交回终端处理</div>
       <pre id="code" hidden></pre>
       <div class="ops">
-        <button class="allow" id="allow">✓ 允许</button>
-        <button class="deny" id="deny">✕ 拒绝</button>
+        <button class="allow" id="allow" title="快捷键 Y / Enter">✓ 允许 (Y)</button>
+        <button class="deny" id="deny" title="快捷键 N">✕ 拒绝 (N)</button>
       </div>
     </div>
     <script>
@@ -182,7 +187,7 @@
         document.body.classList.toggle('sneki', s.persona === 'sneki')
         $('title').textContent = 'Claude 请求使用 ' + (s.toolName || '工具')
         $('queue').textContent = s.total > 1 ? '1 / ' + s.total : ''
-        $('meta').textContent = (s.folder ? s.folder + ' · ' : '') + '点 × 回终端自己选'
+        $('meta').textContent = (s.folder ? s.folder + ' · ' : '') + 'Esc 或 × 回终端处理'
         const code = $('code')
         if (s.toolDetail) {
           code.hidden = false
@@ -198,6 +203,19 @@
       $('allow').onclick = () => send('allow')
       $('deny').onclick = () => send('deny')
       $('pass').onclick = () => send('pass')
+      window.addEventListener('keydown', (e) => {
+        if (currentId == null) return
+        if (e.key === 'Enter' || e.key === 'y' || e.key === 'Y') {
+          e.preventDefault()
+          send('allow')
+        } else if (e.key === 'n' || e.key === 'N') {
+          e.preventDefault()
+          send('deny')
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          send('pass')
+        }
+      })
     </script>
   </body>
 </html>

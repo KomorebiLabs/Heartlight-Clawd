@@ -87,6 +87,7 @@
 .moment button {
   background: transparent;
   border: 0;
+  border-radius: 10px;
   text-align: left;
   gap: 10px;
   padding: 8px;

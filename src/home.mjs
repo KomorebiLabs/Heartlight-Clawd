@@ -44,43 +44,75 @@ all('[data-icon]').forEach((node) => {
     paths[node.dataset.icon] +
     '"/></svg>'
 })
-const switches = {
-  pass: '键鼠穿透',
-  dodge: '穿透时避让',
-  explore: '自由时探索窗口',
-  eco: '低功耗模式',
-  decor: '显示家具',
-  shortcuts: '全局快捷键',
-  login: '开机启动',
-  paused: '暂停自主活动',
-  roam: '自由散步',
-  social: '自主结伴',
-  autoToys: '自主玩玩具',
-  strokes: '鼠标轻抚',
-  fullQuiet: '全屏自动安静',
-  gravity: '重力与抛接',
-  perch: '跟随前台窗口',
-  mini: '迷你模式',
-  top: '桌宠置顶',
-  quiet: '关闭气泡与声音',
-  autoSleep: '深夜自动睡觉',
-  dark: '深色桌面贴纸',
-  sound: '跳舞时播放旋律',
-  chimeEnabled: '整点报时（09:00–22:00）',
-  claudeMinis: 'Claude 子代理空降迷你 Clawd',
-  claudePermBubble: '桌面气泡批复 Claude 权限',
-  contextBloat: '上下文越长桌宠越吃撑（压缩变瘦）',
-  longTaskBubble: 'Claude 长任务完成播报（≥30秒）',
-  inputPerchCompact: '站在输入框时精致微缩（防挡字）',
-}
-for (const [key, text] of Object.entries(switches)) {
-  const label = document.createElement('label')
-  label.textContent = text
-  const input = document.createElement('input')
-  input.type = 'checkbox'
-  input.dataset.key = key
-  label.append(input)
-  $('switches').append(label)
+const switchGroups = [
+  {
+    title: 'Claude Code 与输入框联动',
+    items: [
+      ['claudeMinis', '子代理空降迷你 Clawd'],
+      ['claudePermBubble', '桌面气泡批复权限'],
+      ['contextBloat', '上下文越长越吃撑（压缩变瘦）'],
+      ['longTaskBubble', '长任务完成播报（≥30秒）'],
+      ['inputPerchCompact', '站输入框时精致微缩（防挡字）'],
+    ],
+  },
+  {
+    title: '桌面互动与物理',
+    items: [
+      ['gravity', '重力与抛接'],
+      ['perch', '跟随前台窗口'],
+      ['roam', '自由散步'],
+      ['explore', '自由时探索窗口'],
+      ['social', '自主结伴'],
+      ['autoToys', '自主玩玩具'],
+      ['strokes', '鼠标轻抚'],
+    ],
+  },
+  {
+    title: '外观、提醒与作息',
+    items: [
+      ['top', '桌宠置顶'],
+      ['mini', '迷你模式'],
+      ['dark', '深色桌面贴纸'],
+      ['decor', '显示家具'],
+      ['sound', '跳舞时播放旋律'],
+      ['quiet', '关闭气泡与声音'],
+      ['autoSleep', '深夜自动睡觉'],
+      ['chimeEnabled', '整点报时（09:00–22:00）'],
+      ['fullQuiet', '全屏自动安静'],
+    ],
+  },
+  {
+    title: '窗口控制与系统',
+    items: [
+      ['pass', '键鼠穿透'],
+      ['dodge', '穿透时避让'],
+      ['paused', '暂停自主活动'],
+      ['eco', '低功耗模式'],
+      ['shortcuts', '全局快捷键'],
+      ['login', '开机启动'],
+    ],
+  },
+]
+for (const group of switchGroups) {
+  const card = document.createElement('div')
+  card.className = 'switchGroup'
+  const heading = document.createElement('div')
+  heading.className = 'switchGroupTitle'
+  heading.textContent = group.title
+  const grid = document.createElement('div')
+  grid.className = 'switchGrid'
+  for (const [key, text] of group.items) {
+    const label = document.createElement('label')
+    const span = document.createElement('span')
+    span.textContent = text
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.dataset.key = key
+    label.append(span, input)
+    grid.append(label)
+  }
+  card.append(heading, grid)
+  $('switches').append(card)
 }
 for (const [id, title] of Object.entries(hats)) {
   const btn = document.createElement('button')
