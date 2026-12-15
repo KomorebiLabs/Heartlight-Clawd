@@ -23,6 +23,7 @@ for (const entry of [
   'package.json',
   'package-lock.json',
   'assets',
+  'partners',
   'src',
   'vendor',
   'notices',
@@ -31,7 +32,8 @@ for (const entry of [
   'preview',
   'README.md',
 ]) {
-  fs.cpSync(path.join(root, entry), path.join(app, entry), { recursive: true })
+  const srcPath = path.join(root, entry)
+  if (fs.existsSync(srcPath)) fs.cpSync(srcPath, path.join(app, entry), { recursive: true })
 }
 // Koffi ships several prebuilds. Keep only the target ABI and its MIT notice.
 if (win) {

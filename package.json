@@ -1,9 +1,9 @@
 {
   "name": "komorebi-clawd",
-  "productName": "Komorebi Clawd",
-  "version": "1.3.0-dev.2",
+  "productName": "裹着心的光 · Clawd",
+  "version": "2.0.0",
   "private": true,
-  "description": "木漏日 · Clawd 的桌面小屋",
+  "description": "裹着心的光 · Clawd × Sneki 桌面陪伴与 Claude Code 一体化伙伴",
   "main": "src/main.mjs",
   "scripts": {
     "start": "electron .",
