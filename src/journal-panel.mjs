@@ -56,24 +56,55 @@ export function journalPanel($, act, catalogReady) {
     const hint = $('journalHint')
     if (awards) {
       card()
-      hint.textContent =
-        '已经收集 ' +
-        Object.keys(data.stamps).length +
-        ' / ' +
-        Object.keys(stamps).length +
-        ' 枚 · 陪伴中慢慢发现'
-      for (const [key, [title, how]] of Object.entries(stamps)) {
+      const total = Object.keys(stamps).length
+      const got = Object.keys(data.stamps).filter((k) => Object.hasOwn(stamps, k)).length
+      const pct = Math.round((got / Math.max(1, total)) * 100)
+      hint.textContent = '已经收集 ' + got + ' / ' + total + ' 枚 · 陪伴中慢慢点亮'
+      const barCard = element('div', '')
+      barCard.className = 'stampProgress'
+      const barTop = element('div', '')
+      barTop.className = 'stampProgressHead'
+      barTop.append(element('b', '纪念章收藏墙'), element('span', got + ' / ' + total + '（' + pct + '%）'))
+      const track = element('div', '')
+      track.className = 'stampBarTrack'
+      const fill = element('div', '')
+      fill.className = 'stampBarFill'
+      fill.style.width = pct + '%'
+      track.append(fill)
+      barCard.append(barTop, track)
+      list.append(barCard)
+      const grid = element('div', '')
+      grid.className = 'stampGrid'
+      const entries = Object.entries(stamps).sort(([a], [b]) => {
+        const ea = data.stamps[a] ? 1 : 0
+        const eb = data.stamps[b] ? 1 : 0
+        return eb - ea
+      })
+      for (const [key, [title, how, icon = '✦', tag = '']] of entries) {
         const earned = data.stamps[key]
-        const row = element('div', '')
-        row.className = 'stamp' + (earned ? ' earned' : '')
-        row.append(
-          element('i', earned ? '✦' : '?'),
-          element('b', earned ? title : '尚未揭晓'),
-          element('small', how),
-          element('small', earned ? localDay(earned) : ''),
-        )
-        list.append(row)
+        const tile = element('div', '')
+        tile.className = 'stamp' + (earned ? ' earned' : '')
+        const medal = element('i', earned ? icon : '?')
+        const body = element('div', '')
+        body.className = 'stampBody'
+        const top = element('div', '')
+        top.className = 'stampTop'
+        top.append(element('b', earned ? title : '尚未揭晓'))
+        if (tag) {
+          const badge = element('span', tag)
+          badge.className = 'stampTag'
+          top.append(badge)
+        }
+        body.append(top, element('small', how))
+        if (earned) {
+          const dateEl = element('span', '✦ ' + localDay(earned))
+          dateEl.className = 'stampDate'
+          body.append(dateEl)
+        }
+        tile.append(medal, body)
+        grid.append(tile)
       }
+      list.append(grid)
       return
     }
     const vibeEl = $('vibeSummary')

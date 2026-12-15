@@ -48,7 +48,7 @@ export class MiniSubagentWindows {
       : area.y + area.height - SIZE
     const relX =
       onInput && inputRect.width > SIZE + 16
-        ? clamp((x - inputRect.x) / (inputRect.width - SIZE), 0.04, 0.96)
+        ? Math.max(0.04, Math.min(0.96, (x - inputRect.x) / (inputRect.width - SIZE)))
         : 0.5
     const winId = onInput ? String(anchorActor.inputLedge.id || '').replace(/^input:/, '') : ''
     const mini = {
@@ -192,7 +192,7 @@ export class MiniSubagentWindows {
             m.angVel = 0
             m.working = true
             if (m.onInput && m.inputW > SIZE) {
-              m.relX = clamp((m.x - m.inputX) / (m.inputW - SIZE), 0, 1)
+              m.relX = Math.max(0, Math.min(1, (m.x - m.inputX) / (m.inputW - SIZE)))
             }
           }
         }

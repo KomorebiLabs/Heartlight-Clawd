@@ -63,26 +63,32 @@
         </div>
         <div id="careCard">
           <div class="row careHead">
-            <span id="careTitle">♥ 暖心小叮嘱</span>
-            <small id="careBadge" class="muted">内置暖心库</small>
+            <img id="careAvatar" class="careAvatar pixel" src="../assets/32x32.png" alt="" />
+            <div class="careWho">
+              <span id="careTitle">Clawd · 暖心小叮嘱</span>
+              <small id="careBadge" class="muted">内置暖心库</small>
+            </div>
             <div class="fill"></div>
-            <button id="careNow" type="button">✨ 听一句</button>
+            <button id="careNow" type="button" title="听一句新的暖心话">✨ 换一句</button>
           </div>
-          <p id="careText">累的时候就停下来喝口水，Clawd 和 Sneki 一直在桌角陪着你。</p>
-          <p id="careEcho" hidden></p>
-          <div class="row careOps">
-            <button id="careAck" type="button" hidden>💛 收下啦</button>
-            <button id="careSaveJournal" type="button" hidden>★ 存进日记</button>
-            <div class="fill"></div>
-            <small id="careNote" class="muted" role="status"></small>
+          <div class="careQuoteBox">
+            <p id="careText">累的时候就停下来喝口水，Clawd 和 Sneki 一直在桌角陪着你。</p>
+            <p id="careEcho" hidden></p>
           </div>
-          <div class="careTopics">
-            <button type="button" data-care-scene="hydrate">喝水护眼</button>
-            <button type="button" data-care-scene="work">写码打气</button>
-            <button type="button" data-care-scene="debug">排错安慰</button>
-            <button type="button" data-care-scene="lunch">干饭提醒</button>
-            <button type="button" data-care-scene="cheer">抱抱鼓励</button>
+          <div class="careBar">
+            <div class="careTopics">
+              <button type="button" data-care-scene="hydrate" title="喝水护眼提醒">💧 喝水</button>
+              <button type="button" data-care-scene="work" title="写码打气">⚡ 打气</button>
+              <button type="button" data-care-scene="debug" title="排错安慰">🐛 排错</button>
+              <button type="button" data-care-scene="lunch" title="干饭提醒">🍱 干饭</button>
+              <button type="button" data-care-scene="cheer" title="抱抱鼓励">🫂 抱抱</button>
+            </div>
+            <div class="row careOps">
+              <button id="careAck" type="button" hidden>💛 收下</button>
+              <button id="careSaveJournal" type="button" hidden>★ 存日记</button>
+            </div>
           </div>
+          <small id="careNote" class="muted" role="status"></small>
           <details id="careHistoryBox" hidden>
             <summary>今日暖心便签 <small id="careHistoryCount"></small></summary>
             <div id="careHistory"></div>
@@ -244,10 +250,14 @@
           <p class="muted center">空格或点击跑道跳跃 · P 暂停</p>
         </div>
         <div id="gameSnake" hidden>
-          <p>帮 Sneki 吃掉嫩叶、甜甜圈与金色星星，越长越快！</p>
+          <p class="arcadeSub">帮 Sneki 吃掉嫩叶、草莓甜甜圈与金色星星，越长越快！</p>
           <div class="snakeWrap">
-            <div class="row"><b id="snakeStatus">方向键 / WASD 控制 Sneki</b><strong id="snakeScore">0000</strong></div>
-            <canvas width="324" height="216" id="snakeCanvas"></canvas>
+            <div class="row snakeHud">
+              <b id="snakeStatus">方向键 / WASD 控制 Sneki</b>
+              <span class="snakeLegend">🍃+10 · 🍩+15 · ⭐+30</span>
+              <strong id="snakeScore">0000</strong>
+            </div>
+            <canvas width="360" height="240" id="snakeCanvas"></canvas>
           </div>
           <div class="row play">
             <button class="primary fill" id="snakeStart">开始游戏</button><button id="snakePause">暂停</button>
@@ -262,11 +272,15 @@
           </div>
         </div>
         <div id="gameBug" hidden>
-          <p>30 秒限时消灭冒出来的 Bug，连续命中双倍加分，别误点小宠！</p>
-          <div class="bugHud row">
-            <b id="bugStatus">准备拍 Bug！</b>
-            <span class="pill" id="bugTimer">30s</span>
-            <strong id="bugScore">0000</strong>
+          <p class="arcadeSub">30 秒限时消灭代码 Bug，连击翻倍加分，千万别误拍 Clawd 和 Sneki！</p>
+          <div class="bugHudWrap">
+            <div class="bugHud row">
+              <b id="bugStatus">准备拍 Bug！</b>
+              <span class="bugCombo" id="bugCombo" hidden></span>
+              <span class="pill" id="bugTimer">30s</span>
+              <strong id="bugScore">0000</strong>
+            </div>
+            <div class="bugTimeBar"><i id="bugTimeFill"></i></div>
           </div>
           <div id="bugBoard"></div>
           <div class="row play">

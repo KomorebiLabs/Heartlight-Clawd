@@ -7,6 +7,8 @@ import { Body } from '../src/physics.mjs'
 import { windowPose } from '../src/window-motion.mjs'
 import { Company } from '../src/company.mjs'
 import { switches } from '../src/preferences.mjs'
+import { stamps, validJournal } from '../src/journal.mjs'
+import { createSnakeState, stepSnake } from '../src/arcade.mjs'
 
 const require = createRequire(import.meta.url)
 const bridge = require('../src/bridge.cjs')
@@ -192,4 +194,26 @@ test('Company 集成上下文吃撑变胖、长任务播报及设置开关生效
   company.signal('sess-a', 'write', t0 + 60000)
   company.signal('sess-a', 'done', t0 + 95000)
   assert.equal(actor.life.reaction?.text?.includes('次工具') || false, false)
+
+  // 验证 20 枚纪念章定义完整、真实事件触发解锁且存档校验通过
+  assert.equal(Object.keys(stamps).length, 20)
+  assert.ok(company.journal.data.stamps.compact)
+  assert.ok(company.journal.data.stamps.vibe)
+  company.interact(actor, 'chat', '你好', t0 + 96000)
+  actor.life.prefs.hat = 'crown'
+  company.interact(actor, 'hat', null, t0 + 97000)
+  company.interact(actor, 'win', null, t0 + 98000)
+  assert.ok(company.journal.data.stamps.chat)
+  assert.ok(company.journal.data.stamps.hat)
+  assert.ok(company.journal.data.stamps.arcade)
+  assert.equal(validJournal(company.journal.data), true)
+
+  // 验证贪吃蛇草莓甜甜圈 15 分
+  const snake = createSnakeState()
+  snake.mode = 'run'
+  snake.food = { x: 7, y: 6, kind: 'donut' }
+  const eatRes = stepSnake(snake, () => 0.5)
+  assert.equal(eatRes.event, 'eat')
+  assert.equal(eatRes.points, 15)
+  assert.equal(snake.score, 15)
 })

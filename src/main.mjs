@@ -1128,6 +1128,7 @@ async function action(name, value, source = active()) {
       who.life.prefs.bond++
       who.life.show(ack.reply.action, ack.reply.text, Date.now(), 4500)
       who.life.reaction.hearts = true
+      company.awardStamp('care', who, '心光收藏', '收下了一份来自桌角的暖心小叮嘱。', 'emo_self_hug', Date.now())
       later()
       return ack.reply.text
     }

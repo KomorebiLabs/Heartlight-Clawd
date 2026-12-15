@@ -308,6 +308,10 @@ export class Company {
       if (host && !this.social.pair) host.life.show('emo_nihao', '欢迎回来！', now, 4200)
     }
   }
+  awardStamp(key, actor, title, text, art, now) {
+    if (!key || this.journal.data.stamps[key]) return
+    this.journal.unlock(key, now)
+  }
   syncBloat(now) {
     for (const a of this.actors) {
       a.bloat = this.agentTracker.bloatFor(a.life.sessions.keys(), now)
@@ -329,6 +333,7 @@ export class Company {
           ? '嘶～轻装上阵，瘦回雷蛇流线型！'
           : '呼～压缩完瘦回苗条身材啦！'
         target.life.show('emo_relieved', text, now, 4200)
+        this.awardStamp('compact', target, '轻装上阵', '通过 /compact 释放上下文，瞬间变回苗条身材！', 'emo_relieved', now)
       } else if (ev.kind === 'longDone' && p.longTaskBubble !== false) {
         target.life.show('code_passed', ev.summary, now, 8500)
         target.cue = { kind: 'done', at: now }
@@ -357,6 +362,7 @@ export class Company {
     if (state === 'subagent_start') {
       this.journal.recordVibe(now, { subagents: 1 })
       const owner = this.actors.find((a) => a.life.sessions.has(session)) || pickPet()
+      this.awardStamp('subagent', owner, '空降小分队', '召唤子代理伙伴并肩排查代码！', 'code_terminal', now)
       owner.life.event(session, 'subagent', now)
       if (this.actors.length > 1) {
         const subKey = 'sub:' + (meta.subagent || session)
@@ -422,6 +428,7 @@ export class Company {
         const started = this.sessionStart.get(session)
         const mins = started ? Math.min(15, Math.max(1, Math.round((now - started) / 60000))) : 1
         this.journal.recordVibe(now, { tasks: 1, minutes: mins })
+        this.awardStamp('vibe', existing, '代码拍档', '和 Claude Code 并肩完成了一轮编码任务！', 'code_passed', now)
         if (started && now - started >= 5 * 60000) {
           this.journal.add(now, [existing], '并肩编程', '一起敲代码、查资料，顺利收工啦。', 'code_passed')
         }
@@ -435,7 +442,10 @@ export class Company {
     chosen.life.event(session, state, now)
     if (state === 'permission' || state === 'done') chosen.cue = { kind: state, at: now }
     if (state === 'error' || state === 'limit') trackError()
-    if (state === 'done') this.journal.recordVibe(now, { tasks: 1, minutes: 1 })
+    if (state === 'done') {
+      this.journal.recordVibe(now, { tasks: 1, minutes: 1 })
+      this.awardStamp('vibe', chosen, '代码拍档', '和 Claude Code 并肩完成了一轮编码任务！', 'code_passed', now)
+    }
     return finish(chosen)
   }
   assign(a, plan, now) {
@@ -491,6 +501,7 @@ export class Company {
     if (a.body.motion?.type === 'walk') a.body.motion = null
     const ok = screenClimb(this, now, { force: true, actor: a })
     if (!ok) return '等它落稳再爬屏幕吧。'
+    this.awardStamp('climb', a, '飞檐走壁', '手脚并用爬上屏幕边缘俯瞰桌面！', 'sport_rope_climb', now)
     this.presence.playUntil = Math.max(this.presence.playUntil || 0, now + 18000)
   }
   interact(a, name, value, now) {
@@ -527,6 +538,12 @@ export class Company {
     }
     if (name === 'stroke')
       this.journal.add(now, [a], '摸摸头', '被你摸得冒出了小爱心。', 'emo_lovestruck', 'love')
+    if (name === 'chat')
+      this.awardStamp('chat', a, '悄悄话', '在小屋里聊了一会儿暖心悄悄话。', 'tea_talk', now)
+    if (name === 'hat' && a.life.prefs.hat)
+      this.awardStamp('hat', a, '换装达人', '试戴了新穿戴，在桌角臭美了好一会儿。', 'emo_happy_skip', now)
+    if (name === 'win')
+      this.awardStamp('arcade', a, '海湾冠军', '在游乐厅打破了全新最高分纪录！', 'sea_party_popper', now)
     if (!this.presence.calm && (name === 'tap' || name === 'stroke')) {
       if (now < a.waitForPat) {
         a.waitForPat = 0
@@ -1052,7 +1069,15 @@ export class Company {
           }
         } else event = body.advance(dt, now, now < a.skipLedge ? false : target)
       }
-      if (event === 'perch') a.perchedAt = now
+      if (event === 'perch') {
+        a.perchedAt = now
+        if (body.support?.kind === 'input') {
+          this.awardStamp('input', a, '键盘守护者', '稳稳跃上输入框边框陪你打字。', 'desk_typing', now)
+        }
+      }
+      if (event === 'cling' && body.motion?.side === 'ceiling') {
+        this.awardStamp('ceiling', a, '引力失灵', '一飞冲天倒挂在屏幕天花板上！', 'emo_shock_jump', now)
+      }
       if (event === 'land' || event === 'perch' || event === 'bounce' || event === 'cling' || event === 'roll') {
         a.touchdown = motion?.impact ?? 360
         a.touchdownAt = now

@@ -2,16 +2,26 @@
 // dates at the time of the event, so moving a backup doesn't regroup its pages.
 export const limits = { days: 7, moments: 12, pins: 12 }
 export const stamps = {
-  snack: ['点心时间', '亲手喂一次点心'],
-  love: ['掌心温度', '轻抚到冒出爱心'],
-  focus: ['并肩作战', '一起完成一轮专注'],
-  friends: ['默契搭档', '同一对伙伴完成五次活动'],
-  peace: ['半块饼干', '见证一次和好'],
-  bloom: ['春天来信', '把花盆养到开花'],
-  rebound: ['借力一跳', '把弹力球投到蹦床上'],
-  week: ['七日之约', '相遇后的第七天或以后再见'],
-  month: ['一月朝夕', '相遇满三十个日历日'],
-  hundred: ['百日相伴', '相遇满一百个日历日'],
+  snack: ['点心时间', '亲手喂一次点心', '🍩', '日常'],
+  love: ['掌心温度', '轻抚到冒出爱心', '💛', '日常'],
+  chat: ['悄悄话', '在小屋和伙伴聊一次天', '💬', '日常'],
+  hat: ['换装达人', '给桌宠戴上一款穿戴', '👑', '日常'],
+  care: ['心光收藏', '收下一次暖心小叮嘱', '💌', '日常'],
+  focus: ['并肩作战', '一起完成一轮专注', '⏱️', '陪伴'],
+  friends: ['默契搭档', '同一对伙伴完成五次活动', '🤝', '陪伴'],
+  peace: ['半块饼干', '见证一次和好', '🍪', '陪伴'],
+  bloom: ['春天来信', '把花盆养到开花', '🌸', '陪伴'],
+  rebound: ['借力一跳', '把弹力球投到蹦床上', '🏀', '玩耍'],
+  climb: ['飞檐走壁', '让桌宠爬一次屏幕边缘', '🧗', '玩耍'],
+  ceiling: ['引力失灵', '把桌宠甩到天花板倒挂', '🦇', '玩耍'],
+  arcade: ['海湾冠军', '在游乐厅打破一次新纪录', '🎮', '玩耍'],
+  input: ['键盘守护者', '桌宠稳稳站上输入框', '⌨️', '编程'],
+  vibe: ['代码拍档', '和 Claude Code 完成一轮任务', '💻', '编程'],
+  subagent: ['空降小分队', '召唤子代理伙伴协同工作', '🪂', '编程'],
+  compact: ['轻装上阵', '吃撑后通过 /compact 瘦身', '✨', '编程'],
+  week: ['七日之约', '相遇后的第七天或以后再见', '🗓️', '纪念'],
+  month: ['一月朝夕', '相遇满三十个日历日', '🌙', '纪念'],
+  hundred: ['百日相伴', '相遇满一百个日历日', '🏆', '纪念'],
 }
 const two = (n) => String(n).padStart(2, '0')
 export function localDay(at) {
@@ -175,6 +185,12 @@ export class Journal {
       }
     }
     if (changed) this.revision++
+  }
+  unlock(award, at) {
+    if (!award || !Object.hasOwn(stamps, award) || this.data.stamps[award]) return false
+    this.data.stamps[award] = at
+    this.revision++
+    return true
   }
   add(at, group, title, text, art, award) {
     const { pages, stamps } = this.data

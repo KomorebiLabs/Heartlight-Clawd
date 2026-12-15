@@ -346,8 +346,14 @@ window.desk.onState((next) => {
   const careCard = $('careCard')
   if (careCard && next.careLatest) {
     const c = next.careLatest
-    careCard.classList.toggle('sneki', c.persona === 'sneki')
-    $('careTitle').textContent = '♥ ' + c.name + ' · ' + c.title
+    const isSneki = c.persona === 'sneki'
+    careCard.classList.toggle('sneki', isSneki)
+    const careAv = $('careAvatar')
+    if (careAv) {
+      careAv.src = isSneki ? '../assets/sneki-32.svg' : '../assets/32x32.png'
+      careAv.classList.toggle('pixel', !isSneki)
+    }
+    $('careTitle').textContent = c.name + ' · ' + c.title
     $('careBadge').textContent =
       c.source === 'llm'
         ? '自定义 AI'
@@ -371,7 +377,7 @@ window.desk.onState((next) => {
     ackBtn.hidden = false
     ackBtn.disabled = !!c.acked
     ackBtn.classList.toggle('acked', !!c.acked)
-    ackBtn.textContent = c.acked ? '💛 已收下' : '💛 收下啦'
+    ackBtn.textContent = c.acked ? '💛 已收下' : '💛 收下'
     $('careSaveJournal').hidden = false
   }
   const histBox = $('careHistoryBox')
