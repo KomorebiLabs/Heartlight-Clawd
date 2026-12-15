@@ -255,4 +255,28 @@ test('pets stay perched on non-Claude input box when focus moves away (same wind
   c.tick(t + 4530)
   assert.equal(c.inputRect, null)
   assert.notEqual(a.body.support?.kind, 'input', 'should leave input perch once covered by another window')
+
+  // 6. Frozen companion views (e.g. study/read mode) must not throw when inputLift applies
+  const c2 = new Company(
+    catalog,
+    { count: 1, gravity: true, roam: true, mode: 'study', inputPerch: 'all' },
+    () => area,
+    t,
+  )
+  c2.tick(t)
+  const a2 = c2.actors[0]
+  c2.surface(hostWin, t + 50, [hostWin])
+  c2.setInputRect(
+    { x: 630, y: 590, width: 580, height: 56, app: 'chrome', winId: 'win-browser', framed: true },
+    t + 60,
+  )
+  a2.body.support = a2.inputLedge
+  a2.body.b.x = a2.inputLedge.max
+  a2.body.b.y = a2.inputLedge.y
+  c2.setInputRect(
+    { x: 630, y: 550, width: 580, height: 96, app: 'chrome', winId: 'win-browser', framed: true },
+    t + 100,
+  )
+  assert.doesNotThrow(() => c2.tick(t + 130))
+  assert.ok(Number.isFinite(a2.view.lift))
 })

@@ -1107,14 +1107,14 @@ export class Company {
       if (a.inputLift && !a.drag && body.support?.kind === 'input') {
         a.inputLift *= Math.exp(-dt * 18)
         if (Math.abs(a.inputLift) < 0.5) a.inputLift = 0
-        else view.lift = (view.lift || 0) + Math.round(a.inputLift)
+        else a.view = { ...a.view, lift: (a.view.lift || 0) + Math.round(a.inputLift) }
       } else if (a.inputLift) {
         a.inputLift = 0
       }
-      if (a.drag?.grip) view.grip = a.drag.grip
+      if (a.drag?.grip) a.view = { ...a.view, grip: a.drag.grip }
       if (a.drag) {
         const lean = dragTilt(a.drag, now)
-        if (lean) view.lean = lean
+        if (lean) a.view = { ...a.view, lean }
       }
       if (!hidden && p.decor && !p.paused) sit(a, this, this.presence.state, now)
       if (body.motion?.type === 'seat') a.view = { id: 'roam', text: '' }
