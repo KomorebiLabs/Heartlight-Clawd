@@ -471,7 +471,7 @@
             <input type="checkbox" data-key="bongoEnabled" />
           </label>
           <p class="muted" style="margin: 2px 0 8px">
-            和自由桌宠 Clawd × Sneki 完全独立共存，实时跟着你的键鼠敲击。按住拖动、轻戳互动、Ctrl+滚轮调大小、右键换装；不记录文本，关闭即彻底销毁、零后台占用。
+            和自由桌宠 Clawd × Sneki 完全独立共存，实时跟着你的键鼠敲击。轻点半透明防遮挡、按住拖动、Ctrl+滚轮调大小、右键换装或切状态；不记录文本，关闭即彻底销毁、零后台占用。
           </p>
           <div class="row size">
             <b>分身大小</b
@@ -495,9 +495,30 @@
               <option value="none">无装饰</option>
             </select>
           </div>
-          <div class="switchGrid" style="margin-top: 4px">
+          <div class="row size">
+            <b>状态模式</b
+            ><select data-key="bongoMood" aria-label="Bongo 状态模式">
+              <option value="auto">随键鼠自动</option>
+              <option value="calm">安静专注（仅普通表情）</option>
+              <option value="happy">开心敲代码</option>
+              <option value="cool">常戴酷墨镜</option>
+              <option value="sleep">小憩打盹</option>
+            </select>
+          </div>
+          <div class="row size">
+            <b>状态更新频率</b
+            ><select data-key="bongoFreq" aria-label="Bongo 状态更新频率">
+              <option value="rare">极简 · 几乎不切换</option>
+              <option value="gentle">克制舒缓（推荐）</option>
+              <option value="normal">标准原版</option>
+              <option value="lively">活泼高频</option>
+            </select>
+          </div>
+          <div class="switchGrid">
             <label><span>镜像工位</span><input type="checkbox" data-key="bongoMirrored" /></label>
             <label><span>显示本次敲击统计</span><input type="checkbox" data-key="bongoStats" /></label>
+            <label><span>允许快打飙汗状态</span><input type="checkbox" data-key="bongoBusyFx" /></label>
+            <label><span>点击时半透明防遮挡</span><input type="checkbox" data-key="bongoClickFade" /></label>
           </div>
         </div>
         <details id="carePanel">

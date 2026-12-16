@@ -1,6 +1,7 @@
 // Independent floating window controller for the optional Bongo Clawd workstation.
 // Destroyed completely (window + input sensor stopped) whenever disabled or hidden.
 import { BongoInputSensor } from './bongo-sensor.mjs'
+import { bongoTuningFor } from './bongo-profile.mjs'
 
 export const BONGO_BASE_WIDTH = 352
 export const BONGO_BASE_HEIGHT = 300
@@ -142,14 +143,24 @@ export class BongoWindow {
       ? prefs.bongoAccessory
       : 'headphones'
 
+    const tuning = bongoTuningFor({
+      freq: prefs.bongoFreq,
+      mood: prefs.bongoMood,
+      busyFx: prefs.bongoBusyFx !== false,
+      sleepEnabled: prefs.autoSleep !== false,
+    })
+
     const payload = {
       scale,
       zoom,
       accessory,
       mirrored: !!prefs.bongoMirrored,
       stats: !!prefs.bongoStats,
+      clickFade: prefs.bongoClickFade !== false,
+      translucent: !!prefs.bongoTranslucent,
       bubbleLines: !prefs.quiet,
-      sleepEnabled: prefs.autoSleep !== false,
+      sleepEnabled: tuning.sleepEnabled,
+      tuning,
       night: !!night,
       paused: !!paused,
       supported: this.sensor.supported,

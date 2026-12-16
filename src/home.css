@@ -703,7 +703,7 @@ canvas {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 18px;
 }
-#switches label {
+.switchGrid label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -712,8 +712,17 @@ canvas {
   line-height: 1.35;
   cursor: pointer;
 }
-#switches label span {
+.switchGrid label span {
   min-width: 0;
+}
+#bongoCard label.row {
+  justify-content: space-between;
+  cursor: pointer;
+}
+#bongoCard .switchGrid {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
 }
 input[type='checkbox'] {
   appearance: none;

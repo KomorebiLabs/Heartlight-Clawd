@@ -41,6 +41,7 @@ import { ToyWindow } from './toy-window.mjs'
 import { PermissionWindow } from './perm-window.mjs'
 import { MiniSubagentWindows } from './mini-windows.mjs'
 import { BongoWindow, BONGO_ACCESSORIES } from './bongo-window.mjs'
+import { BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
 import { InputProbe } from './input-probe.mjs'
@@ -990,6 +991,24 @@ async function action(name, value, source = active()) {
         { label: '打开小屋设置', click: openPanel },
         { type: 'separator' },
         {
+          label: '状态模式',
+          submenu: Object.entries(BONGO_MOODS).map(([id, label]) => ({
+            type: 'radio',
+            label,
+            checked: (p.bongoMood || 'auto') === id,
+            click: () => action('setting', ['bongoMood', id]),
+          })),
+        },
+        {
+          label: '状态更新频率',
+          submenu: Object.entries(BONGO_FREQS).map(([id, label]) => ({
+            type: 'radio',
+            label,
+            checked: (p.bongoFreq || 'gentle') === id,
+            click: () => action('setting', ['bongoFreq', id]),
+          })),
+        },
+        {
           label: '头部装饰',
           submenu: Object.entries(BONGO_ACCESSORIES).map(([id, label]) => ({
             type: 'radio',
@@ -1006,6 +1025,12 @@ async function action(name, value, source = active()) {
             checked: (p.bongoScale || 85) === val,
             click: () => action('setting', ['bongoScale', val]),
           })),
+        },
+        {
+          label: '常驻半透明',
+          type: 'checkbox',
+          checked: !!p.bongoTranslucent,
+          click: () => action('setting', ['bongoTranslucent', !p.bongoTranslucent]),
         },
         {
           label: '镜像工位',

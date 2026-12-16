@@ -43,6 +43,9 @@ let runtime = {
   stats: false,
   bubbleLines: true,
   sleepEnabled: true,
+  clickFade: true,
+  translucent: false,
+  tuning: null,
   night: false,
   paused: false,
   supported: true,
@@ -57,10 +60,33 @@ let thoughtTimer = null
 let lastSpoken = ''
 let statsTimer = null
 let statsGen = 0
-let lastSleepConfig = ''
+let lastTuningKey = ''
 let bodyHovered = false
 let gesture = null
 let dragging = false
+let pressedFade = false
+let clickFadeTimer = null
+
+function refreshTranslucent() {
+  const active =
+    runtime.translucent === true ||
+    (runtime.clickFade !== false && (pressedFade || clickFadeTimer !== null))
+  root.classList.toggle('is-translucent', active)
+}
+
+function pulseClickFade() {
+  clearTimeout(clickFadeTimer)
+  clickFadeTimer = null
+  if (runtime.clickFade === false) {
+    refreshTranslucent()
+    return
+  }
+  clickFadeTimer = setTimeout(() => {
+    clickFadeTimer = null
+    refreshTranslucent()
+  }, 1800)
+  refreshTranslucent()
+}
 
 function compact(n) {
   if (!Number.isFinite(n) || n < 0) return '—'
@@ -286,6 +312,12 @@ function applyState(next) {
   stage.style.setProperty('--zoom', String(runtime.zoom || 0.85))
   root.classList.toggle('is-mirrored', runtime.mirrored === true)
   document.body.classList.toggle('night', runtime.night === true)
+  if (runtime.clickFade === false) {
+    clearTimeout(clickFadeTimer)
+    clickFadeTimer = null
+    pressedFade = false
+  }
+  refreshTranslucent()
   placeBubble(bubble)
   syncStats()
   if (!controller) return
@@ -298,14 +330,26 @@ function applyState(next) {
     stopThoughtWatch()
   }
 
-  const sleepKey = String(runtime.sleepEnabled !== false)
-  if (sleepKey !== lastSleepConfig) {
-    controller.configure({
-      sleepEnabled: runtime.sleepEnabled !== false,
-      sleepSeconds: 90,
-      breathingEnabled: true,
-    })
-    lastSleepConfig = sleepKey
+  const tuning = runtime.tuning || {
+    freq: 'gentle',
+    mood: 'auto',
+    busyFx: true,
+    idleEvents: true,
+    sleepEnabled: runtime.sleepEnabled !== false,
+    sleepSeconds: 180,
+  }
+  const tuningKey = JSON.stringify(tuning)
+  if (tuningKey !== lastTuningKey) {
+    if (typeof controller.setTuning === 'function') {
+      controller.setTuning(tuning)
+    } else {
+      controller.configure({
+        sleepEnabled: tuning.sleepEnabled !== false,
+        sleepSeconds: tuning.sleepSeconds || 180,
+        breathingEnabled: true,
+      })
+    }
+    lastTuningKey = tuningKey
   }
 
   const wantAcc = runtime.accessory || 'none'
@@ -335,6 +379,8 @@ root.addEventListener('pointerdown', (e) => {
     body: isBody(e.target),
   }
   bodyHovered = gesture.body
+  pressedFade = true
+  refreshTranslucent()
   dropMouse()
   root.setPointerCapture?.(e.pointerId)
   e.preventDefault()
@@ -360,6 +406,10 @@ root.addEventListener('pointermove', (e) => {
 function finishPointer(e, cancelled = false) {
   if (dragging) {
     dragging = false
+    pressedFade = false
+    clearTimeout(clickFadeTimer)
+    clickFadeTimer = null
+    refreshTranslucent()
     window.desk.gesture(cancelled ? 'cancel' : 'end')
     if (root.hasPointerCapture?.(e.pointerId)) root.releasePointerCapture(e.pointerId)
     return
@@ -367,7 +417,13 @@ function finishPointer(e, cancelled = false) {
   if (!gesture || e.pointerId !== gesture.id) return
   const g = gesture
   gesture = null
+  pressedFade = false
   if (root.hasPointerCapture?.(e.pointerId)) root.releasePointerCapture(e.pointerId)
+  if (!cancelled && Math.hypot(e.clientX - g.x, e.clientY - g.y) <= 6) {
+    pulseClickFade()
+  } else {
+    refreshTranslucent()
+  }
   if (
     !cancelled &&
     g.body &&
@@ -389,6 +445,8 @@ root.addEventListener('lostpointercapture', () => {
     dragging = false
     window.desk.gesture('end')
   }
+  pressedFade = false
+  refreshTranslucent()
   gesture = null
 })
 root.addEventListener('contextmenu', (e) => {
@@ -434,6 +492,7 @@ window.addEventListener('beforeunload', () => {
   statusObserver.disconnect()
   stopThoughtWatch()
   hideBubble()
+  clearTimeout(clickFadeTimer)
   clearTimeout(statsTimer)
   statsGen += 1
   forgetInput()

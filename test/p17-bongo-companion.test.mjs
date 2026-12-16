@@ -12,6 +12,7 @@ import {
   clampBongoPosition,
 } from '../src/bongo-window.mjs'
 import { switches, allowed, readBackup } from '../src/preferences.mjs'
+import { bongoTuningFor, BONGO_FREQ_PRESETS } from '../src/bongo-profile.mjs'
 import { Company } from '../src/company.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -203,6 +204,35 @@ test('preferences validate Bongo fields and remain backward-compatible with lega
   assert.ok(switches.includes('bongoEnabled'))
   assert.ok(switches.includes('bongoMirrored'))
   assert.ok(switches.includes('bongoStats'))
+  assert.ok(switches.includes('bongoBusyFx'))
+  assert.ok(switches.includes('bongoClickFade'))
+  assert.ok(switches.includes('bongoTranslucent'))
+  assert.equal(allowed('bongoMood', 'auto'), true)
+  assert.equal(allowed('bongoMood', 'calm'), true)
+  assert.equal(allowed('bongoMood', 'cool'), true)
+  assert.equal(allowed('bongoMood', 'happy'), true)
+  assert.equal(allowed('bongoMood', 'sleep'), true)
+  assert.equal(allowed('bongoMood', 'chaotic'), false)
+  assert.equal(allowed('bongoFreq', 'rare'), true)
+  assert.equal(allowed('bongoFreq', 'gentle'), true)
+  assert.equal(allowed('bongoFreq', 'normal'), true)
+  assert.equal(allowed('bongoFreq', 'lively'), true)
+  assert.equal(allowed('bongoFreq', 'hyper'), false)
+
+  // Verify frequency thresholds monotonically relax from rare -> lively
+  assert.ok(BONGO_FREQ_PRESETS.rare.busyL1Rate > BONGO_FREQ_PRESETS.gentle.busyL1Rate)
+  assert.ok(BONGO_FREQ_PRESETS.gentle.busyL1Rate > BONGO_FREQ_PRESETS.normal.busyL1Rate)
+  assert.ok(BONGO_FREQ_PRESETS.normal.busyL1Rate > BONGO_FREQ_PRESETS.lively.busyL1Rate)
+  assert.ok(BONGO_FREQ_PRESETS.rare.busyCooldownMs > BONGO_FREQ_PRESETS.gentle.busyCooldownMs)
+
+  // Verify calm mood and busyFx=false disable busy/idle transitions
+  const calm = bongoTuningFor({ freq: 'lively', mood: 'calm', busyFx: true, sleepEnabled: true })
+  assert.equal(calm.busyFx, false)
+  assert.equal(calm.idleEvents, false)
+  assert.equal(calm.sleepEnabled, false)
+  const noBusy = bongoTuningFor({ freq: 'normal', mood: 'auto', busyFx: false, sleepEnabled: true })
+  assert.equal(noBusy.busyFx, false)
+  assert.equal(noBusy.idleEvents, true)
   assert.equal(allowed('bongoScale', 55), true)
   assert.equal(allowed('bongoScale', 85), true)
   assert.equal(allowed('bongoScale', 140), true)
