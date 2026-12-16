@@ -1,7 +1,7 @@
 {
   "name": "komorebi-clawd",
   "productName": "裹着心的光 · Clawd",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "裹着心的光 · Clawd × Sneki 桌面陪伴与 Claude Code 一体化伙伴",
   "main": "src/main.mjs",

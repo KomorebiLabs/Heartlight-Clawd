@@ -2,7 +2,7 @@
 
 > 一个住在 Windows 桌面上的**像素桌宠陪伴系统**：两位主角 **Clawd**（Claude 吉祥物小螃蟹）与 **Sneki**（雷蛇小绿蛇）会自己生活、互相串门、陪你写代码，并与 **Claude Code（App / CLI / IDE 扩展）** 深度联动。
 >
-> **v2.0.0 · Windows 10/11 x64 · Electron 41 + Koffi · 零联网依赖（LLM 关心话为可选项）**
+> **v2.1.0 · Windows 10/11 x64 · Electron 41 + Koffi · 零联网依赖（LLM 关心话为可选项）**
 >
 > 个人自用整合项目，角色版权归原作者所有，详见文末「许可与致谢」。
 
