@@ -123,8 +123,12 @@ for (const [id, title] of Object.entries(hats)) {
   btn.onclick = () => act('setting', ['hat', id])
   $('hats').append(btn)
 }
+let draggingRange = null
+window.addEventListener('pointerup', () => {
+  draggingRange = null
+})
 all('[data-key]').forEach((input) => {
-  input.onchange = async () => {
+  const sendSetting = async () => {
     if (input.type === 'number') {
       const [min, max] = ranges[input.dataset.key]
       input.value = Math.min(max, Math.max(min, Math.round(+input.value)))
@@ -145,6 +149,38 @@ all('[data-key]').forEach((input) => {
       $('pixels').textContent = state.prefs.size + ' px'
       $('tips').textContent = error
     }
+  }
+  input.onchange = () => {
+    if (draggingRange === input) draggingRange = null
+    sendSetting()
+  }
+  if (input.type === 'range') {
+    let liveTimer = null
+    let lastSent = 0
+    input.addEventListener('pointerdown', () => {
+      draggingRange = input
+    })
+    const clearDrag = () => {
+      if (draggingRange === input) draggingRange = null
+    }
+    input.addEventListener('pointerup', clearDrag)
+    input.addEventListener('pointercancel', clearDrag)
+    input.addEventListener('input', () => {
+      const now = performance.now()
+      const gap = 40 - (now - lastSent)
+      if (gap <= 0) {
+        clearTimeout(liveTimer)
+        liveTimer = null
+        lastSent = now
+        sendSetting()
+      } else if (!liveTimer) {
+        liveTimer = setTimeout(() => {
+          liveTimer = null
+          lastSent = performance.now()
+          sendSetting()
+        }, gap)
+      }
+    })
   }
 })
 for (const [key, title] of Object.entries(plans)) $('plan').add(new Option(title, key))
@@ -410,8 +446,14 @@ window.desk.onState((next) => {
   }
   paintCompany()
   paintGifs(state)
-  $('pixels').textContent = p.size + ' px'
-  if ($('bongoScaleText')) $('bongoScaleText').textContent = (p.bongoScale || 85) + '%'
+  const sizeSlider = document.querySelector('[data-key=size]')
+  if (draggingRange !== sizeSlider && document.activeElement !== sizeSlider) {
+    $('pixels').textContent = p.size + ' px'
+  }
+  const bongoSlider = document.querySelector('[data-key=bongoScale]')
+  if ($('bongoScaleText') && draggingRange !== bongoSlider && document.activeElement !== bongoSlider) {
+    $('bongoScaleText').textContent = (p.bongoScale || 85) + '%'
+  }
   document.querySelector('[data-key=login]').disabled = !state.windows
   paintRules(p.calendar)
   if ($('inspect').open) paintStats()
@@ -486,7 +528,7 @@ window.desk.onState((next) => {
   all('[data-key]').forEach((input) => {
     const v = input.dataset.key === 'login' ? state.login : p[input.dataset.key]
     if (input.type === 'checkbox') input.checked = v
-    else if (document.activeElement !== input) input.value = v
+    else if (draggingRange !== input && document.activeElement !== input) input.value = v
   })
   all('[data-hat]').forEach((b) => b.classList.toggle('active', b.dataset.hat === p.hat))
   const hatSub = $('hatTitle')?.querySelector('small')

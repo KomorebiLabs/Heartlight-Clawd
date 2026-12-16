@@ -581,6 +581,7 @@ function change(key, value) {
       )
     )
       return '请先扩大桌面活动区。'
+    if (key === 'size' && p.mini && value > 76) p.mini = false
     p[key] = value
   } else if (key === 'plan' && Object.hasOwn(plans, value)) company.assign(a, value, now)
   else if (key === 'mode' && Object.hasOwn(modes, value)) {
