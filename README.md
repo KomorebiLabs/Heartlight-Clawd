@@ -1,10 +1,18 @@
 # 裹着心的光 · Heartlight · Clawd × Sneki
 
-> 一个住在 Windows 桌面上的**像素桌宠陪伴系统**：两位主角 **Clawd**（Claude 吉祥物小螃蟹）与 **Sneki**（雷蛇小绿蛇）会自己生活、互相串门、陪你写代码，并与 **Claude Code（App / CLI / IDE 扩展）** 深度联动。
+<p align="left">
+  <img alt="Version" src="https://img.shields.io/badge/version-v2.1.0-bf5236?style=flat-square" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3a7258?style=flat-square" />
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-41.10.4-47848f?style=flat-square" />
+  <img alt="Tests" src="https://img.shields.io/badge/tests-208%20passing-5f8c71?style=flat-square" />
+  <img alt="License" src="https://img.shields.io/badge/code-MIT-827662?style=flat-square" />
+</p>
+
+> 一个住在 Windows 桌面上的**像素桌宠陪伴系统**：两位主角 **Clawd**（Claude 吉祥物小螃蟹）与 **Sneki**（雷蛇小绿蛇）会自己生活、互相串门、陪你写代码，并与 **Claude Code（App / CLI / IDE 扩展）** 深度联动，同时内置独立可开关的 **Bongo 陪敲分身**。
 >
 > **v2.1.0 · Windows 10/11 x64 · Electron 41 + Koffi · 零联网依赖（LLM 关心话为可选项）**
 >
-> 个人自用整合项目，角色版权归原作者所有，详见文末「许可与致谢」。
+> 本项目原创代码遵循仓库 `LICENSE`（MIT）；第三方素材与引用组件保留各自原始许可（见 `notices/`），个人自用与学习交流整合，角色版权归原作者所有。
 
 ![小屋陪伴页](preview/company.png)
 
