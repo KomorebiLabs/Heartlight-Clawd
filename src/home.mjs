@@ -134,7 +134,7 @@ all('[data-key]').forEach((input) => {
       input.dataset.key,
       input.type === 'checkbox'
         ? input.checked
-        : ['count', 'gifScale', 'restMinutes'].includes(input.dataset.key) ||
+        : ['count', 'gifScale', 'restMinutes', 'bongoScale'].includes(input.dataset.key) ||
             Object.hasOwn(ranges, input.dataset.key)
           ? Number(input.value)
           : input.value,
@@ -411,6 +411,7 @@ window.desk.onState((next) => {
   paintCompany()
   paintGifs(state)
   $('pixels').textContent = p.size + ' px'
+  if ($('bongoScaleText')) $('bongoScaleText').textContent = (p.bongoScale || 85) + '%'
   document.querySelector('[data-key=login]').disabled = !state.windows
   paintRules(p.calendar)
   if ($('inspect').open) paintStats()
@@ -647,6 +648,12 @@ window.onkeydown = (e) => {
 for (const [k, label] of Object.entries(traits)) $('trait').add(new Option(label, k))
 document.querySelector('[data-key=size]').oninput = (e) =>
   ($('pixels').textContent = e.target.value + ' px')
+const bongoScaleInput = document.querySelector('[data-key=bongoScale]')
+if (bongoScaleInput) {
+  bongoScaleInput.oninput = (e) => {
+    if ($('bongoScaleText')) $('bongoScaleText').textContent = e.target.value + '%'
+  }
+}
 const format = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 function paintRules(rules) {
   $('rules').replaceChildren()

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'"
+    />
+    <title>Bongo 陪敲分身</title>
+    <style>
+      @font-face {
+        font-family: 'Xiaolai';
+        src: url('../assets/fonts/Xiaolai-Regular.ttf') format('truetype');
+        font-display: swap;
+      }
+      :root {
+        --bg: #2f2b27;
+        --panel: #3a3530;
+        --text: #f2ebe3;
+        --accent: #d9774f;
+        --paper: #faf6ee;
+        --zoom: 1;
+        font-family: 'Xiaolai', 'Segoe UI', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
+        color: var(--text);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        user-select: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .stage {
+        position: relative;
+        width: 352px;
+        height: 300px;
+        transform: scale(var(--zoom, 1));
+        transform-origin: 0 0;
+      }
+      #clawd-desktop {
+        position: relative;
+        width: 352px;
+        height: 300px;
+      }
+      .scene {
+        position: absolute;
+        left: 4px;
+        top: 26px;
+        width: 340px;
+        height: 257px;
+        cursor: grab;
+        touch-action: none;
+        transition: opacity 0.24s ease;
+      }
+      .scene:active {
+        cursor: grabbing;
+      }
+      .scene svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        filter: drop-shadow(0 5px 3px rgba(38, 32, 22, 0.14));
+      }
+      .key.is-down .key-top,
+      .is-clicked {
+        fill: #f2bf72;
+      }
+      .key-top {
+        transition: fill 65ms linear;
+      }
+      .statistics {
+        position: absolute;
+        left: 77px;
+        top: 238px;
+        transform: skewY(10.5deg);
+        transform-origin: 0 0;
+        cursor: grab;
+        white-space: nowrap;
+        padding: 2px 7px;
+        border: 1px solid rgba(242, 235, 227, 0.28);
+        border-radius: 3px;
+        background: rgba(47, 43, 39, 0.92);
+        box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.22);
+        font: 700 11px/14px Consolas, 'Cascadia Mono', ui-monospace, 'Microsoft YaHei', monospace;
+        letter-spacing: 0.4px;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .statistics b {
+        color: #f0a07f;
+        font-weight: 700;
+      }
+      .bubble {
+        position: absolute;
+        left: 123px;
+        top: 28px;
+        z-index: 50;
+        max-width: 280px;
+        white-space: nowrap;
+        pointer-events: none;
+        padding: 5px 11px;
+        border: 0;
+        border-radius: 4px;
+        background: var(--paper);
+        color: var(--bg);
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 17px;
+        box-shadow: 0 0 0 2px var(--bg), 3px 3px 0 2px var(--bg);
+        transition: opacity 0.16s linear;
+      }
+      .bubble::after {
+        content: '';
+        position: absolute;
+        left: var(--tail, 22px);
+        bottom: -9px;
+        width: 10px;
+        height: 10px;
+        background: var(--paper);
+        box-shadow: 2px 2px 0 0 var(--bg), -2px 2px 0 0 var(--bg);
+        clip-path: polygon(0 0, 100% 0, 0 100%);
+      }
+      .bubble.is-fading {
+        opacity: 0;
+      }
+      body.night .bubble {
+        background: #2f2a25;
+        color: #f4ece2;
+        box-shadow: 0 0 0 2px #584f46, 3px 3px 0 2px rgba(0, 0, 0, 0.45);
+      }
+      body.night .bubble::after {
+        background: #2f2a25;
+        box-shadow: 2px 2px 0 0 #584f46, -2px 2px 0 0 #584f46;
+      }
+      #clawd-desktop.is-mirrored {
+        transform: scaleX(-1);
+      }
+      .is-mirrored .statistics > span,
+      .is-mirrored [data-bubble-text] {
+        display: inline-block;
+        transform: scaleX(-1);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .key-top,
+        .scene,
+        .bubble {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="bongo-stage">
+      <main id="clawd-desktop" class="no-side">
+        <div class="scene" data-mouse-zone title="按住拖动 · 轻戳小蟹互动 · Ctrl+滚轮调大小 · 右键菜单"></div>
+        <div class="statistics" data-statistics hidden title="本次陪敲统计（纯内存，关闭后清零）">
+          <span>
+            <b data-statistics-total>0</b> 次 · <b data-statistics-rate>0</b> 次/分
+          </span>
+        </div>
+        <div class="bubble" data-bubble hidden aria-hidden="true">
+          <span data-bubble-text></span>
+        </div>
+        <span class="sr-only" data-status aria-live="polite">工作中</span>
+        <span class="sr-only" data-last-key>—</span>
+      </main>
+    </div>
+    <script src="../assets/bongo/clawd.bundle.js"></script>
+    <script src="../assets/bongo/clawd-reach.js"></script>
+    <script src="../assets/bongo/clawd-reactions.js"></script>
+    <script type="module" src="bongo.mjs"></script>
+  </body>
+</html>

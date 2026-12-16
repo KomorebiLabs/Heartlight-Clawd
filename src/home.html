@@ -464,6 +464,42 @@
             </select>
           </div>
         </div>
+        <div class="panelCard" id="bongoCard">
+          <div class="cardLabel">🎹 Bongo 陪敲分身（独立共存）</div>
+          <label class="row">
+            <b>开启 Bongo 陪敲分身</b>
+            <input type="checkbox" data-key="bongoEnabled" />
+          </label>
+          <p class="muted" style="margin: 2px 0 8px">
+            和自由桌宠 Clawd × Sneki 完全独立共存，实时跟着你的键鼠敲击。按住拖动、轻戳互动、Ctrl+滚轮调大小、右键换装；不记录文本，关闭即彻底销毁、零后台占用。
+          </p>
+          <div class="row size">
+            <b>分身大小</b
+            ><input
+              type="range"
+              min="55"
+              max="140"
+              step="5"
+              value="85"
+              data-key="bongoScale"
+              aria-label="Bongo 陪敲分身大小"
+            /><span id="bongoScaleText">85%</span>
+          </div>
+          <div class="row size">
+            <b>头部装饰</b
+            ><select data-key="bongoAccessory" aria-label="Bongo 头部装饰">
+              <option value="headphones">天蓝耳机</option>
+              <option value="cat-headphones">粉红猫耳耳机</option>
+              <option value="sprout">小树苗</option>
+              <option value="duck">小黄鸭</option>
+              <option value="none">无装饰</option>
+            </select>
+          </div>
+          <div class="switchGrid" style="margin-top: 4px">
+            <label><span>镜像工位</span><input type="checkbox" data-key="bongoMirrored" /></label>
+            <label><span>显示本次敲击统计</span><input type="checkbox" data-key="bongoStats" /></label>
+          </div>
+        </div>
         <details id="carePanel">
           <summary>暖心话与自定义 LLM <small id="llmState"></small></summary>
           <p class="muted">
@@ -552,7 +588,7 @@
         <p class="note">
           本地陪伴使用预设回复，不上传对话。<br />Clawd 400 by 风花叶 — CC BY 4.0<br />Clawd Emotes ·
           xixicc186/clawd-emotes-skill<br />Clawd Stickers · alwinecor / Clawd Buddy · zhanbodev<br />Clawd
-          on Desk · rullerzhou-afk / 角色归 Anthropic 所有
+          on Desk · rullerzhou-afk / Bongo Clawd · miyomochi<br />角色归 Anthropic 所有
         </p>
       </section>
     </main>

@@ -30,6 +30,9 @@ export const switches = [
   'contextBloat',
   'longTaskBubble',
   'inputPerchCompact',
+  'bongoEnabled',
+  'bongoMirrored',
+  'bongoStats',
 ]
 export const ranges = {
   size: [64, 288],
@@ -51,6 +54,8 @@ export function allowed(key, value) {
   if (key === 'careMode') return ['off', 'gentle', 'warm'].includes(value)
   if (key === 'inputPerch') return ['claude', 'all', 'off'].includes(value)
   if (key === 'inputPerchAlign') return ['sides', 'right', 'left'].includes(value)
+  if (key === 'bongoScale') return Number.isInteger(value) && value >= 55 && value <= 140
+  if (key === 'bongoAccessory') return ['none', 'headphones', 'cat-headphones', 'sprout', 'duck'].includes(value)
   if (key === 'restMinutes') return [0, 30, 45, 60, 90].includes(value)
   if (key === 'careReminders') return validReminders(value)
   if (key === 'calendar')
@@ -90,7 +95,7 @@ export function readBackup(text, catalog) {
   if (!validJournal(home.journal)) throw Error('生活日记格式无效。')
   for (const key of [...Object.keys(ranges), 'initial', 'rooms', 'calendar', 'fullAction'])
     if (!allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
-  for (const key of ['theme', 'careMode', 'careReminders'])
+  for (const key of ['theme', 'careMode', 'careReminders', 'bongoScale', 'bongoAccessory'])
     if (home[key] !== undefined && !allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
   for (const a of [home, ...home.companions]) {
     if (

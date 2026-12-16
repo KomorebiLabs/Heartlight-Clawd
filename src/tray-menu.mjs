@@ -59,6 +59,7 @@ export function buildTrayMenu({ Menu, company, active, pets, counts, action, ope
     run('随机变身', 'surprise'),
     run(life.asleep ? '睡醒啦' : '打个盹', 'nap'),
     { type: 'separator' },
+    check('陪敲分身（Bongo 工位）', 'bongoEnabled'),
     check('键鼠穿透', 'pass'),
     check('暂停自主活动', 'paused'),
     check('显示家具', 'decor'),

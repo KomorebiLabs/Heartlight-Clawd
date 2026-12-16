@@ -40,6 +40,7 @@ import { CLAWD_EMOTES, SNEKI_FILE_TITLES } from './emotes.mjs'
 import { ToyWindow } from './toy-window.mjs'
 import { PermissionWindow } from './perm-window.mjs'
 import { MiniSubagentWindows } from './mini-windows.mjs'
+import { BongoWindow, BONGO_ACCESSORIES } from './bongo-window.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
 import { InputProbe } from './input-probe.mjs'
@@ -138,6 +139,18 @@ const minis = new MiniSubagentWindows(
   (opts) => new BrowserWindow({ ...options, ...opts }),
   path.join(src, 'mini.html'),
 )
+const bongo = new BongoWindow({
+  create: (opts) => new BrowserWindow({ ...options, ...opts }),
+  html: path.join(src, 'bongo.html'),
+  getArea: (x, y) => areaAt(x, y),
+  getCursor: () => screen.getCursorScreenPoint(),
+  onSavePosition: (pos) => {
+    if (!company) return
+    company.prefs.bongoPosition = pos
+    company.sync()
+    later()
+  },
+})
 let lastMiniStep = Date.now(),
   windowMovingUntil = 0,
   windowTranslatingUntil = 0,
@@ -279,6 +292,12 @@ function refresh(force = false, readyActor) {
     ? company.actors.find((m) => m.life.sessions.has(permHead.session)) || active()
     : null
   permWin.render(hide ? null : permActor, nightTheme, p.top)
+  bongo.sync(p, {
+    hidden: hide,
+    eco,
+    night: nightTheme,
+    paused: p.paused || powerSuspended,
+  })
   if (panel && !panel.isDestroyed() && (panel.isVisible() || force)) {
     const a = active(),
       personal = a.life.prefs
@@ -952,6 +971,72 @@ async function action(name, value, source = active()) {
     case 'menu':
       menu().popup()
       return
+    case 'bongoReady':
+      if (bongo.active && bongo.lastPayload) {
+        bongo.ready = true
+        bongo.win.webContents.send('state', bongo.lastPayload)
+      }
+      return
+    case 'bongoStats':
+      return bongo.stats(Date.now())
+    case 'bongoMenu': {
+      const scales = [
+        ['小巧 · 70%', 70],
+        ['适中 · 85%（推荐）', 85],
+        ['经典 · 100%', 100],
+        ['放大 · 120%', 120],
+      ]
+      Menu.buildFromTemplate([
+        { label: '打开小屋设置', click: openPanel },
+        { type: 'separator' },
+        {
+          label: '头部装饰',
+          submenu: Object.entries(BONGO_ACCESSORIES).map(([id, label]) => ({
+            type: 'radio',
+            label,
+            checked: (p.bongoAccessory || 'headphones') === id,
+            click: () => action('setting', ['bongoAccessory', id]),
+          })),
+        },
+        {
+          label: '调整大小',
+          submenu: scales.map(([label, val]) => ({
+            type: 'radio',
+            label,
+            checked: (p.bongoScale || 85) === val,
+            click: () => action('setting', ['bongoScale', val]),
+          })),
+        },
+        {
+          label: '镜像工位',
+          type: 'checkbox',
+          checked: !!p.bongoMirrored,
+          click: () => action('setting', ['bongoMirrored', !p.bongoMirrored]),
+        },
+        {
+          label: '显示本次敲击统计',
+          type: 'checkbox',
+          checked: !!p.bongoStats,
+          click: () => action('setting', ['bongoStats', !p.bongoStats]),
+        },
+        {
+          label: '回到默认位置',
+          click: () => {
+            p.bongoPosition = null
+            company.sync()
+            bongo.destroy()
+            refresh(true)
+            later()
+          },
+        },
+        { type: 'separator' },
+        {
+          label: '收起陪敲分身',
+          click: () => action('setting', ['bongoEnabled', false]),
+        },
+      ]).popup()
+      return
+    }
     case 'setting':
       result = change(...value)
       break
@@ -982,6 +1067,11 @@ async function action(name, value, source = active()) {
     }
     case 'reset':
       company.layout(true, Date.now())
+      if (p.bongoEnabled) {
+        p.bongoPosition = null
+        company.sync()
+        bongo.destroy()
+      }
       visible(true)
       break
     case 'favorite':
@@ -1338,6 +1428,10 @@ async function start() {
     return action(name, value, pets.actorFor(event.sender))
   })
   ipcMain.on('gesture', (event, kind, grip) => {
+    if (event.sender === bongo.win?.webContents) {
+      bongo.gesture(kind, screen.getCursorScreenPoint())
+      return
+    }
     if (event.sender === toy.win?.webContents) {
       company.social.relay?.gesture(kind, screen.getCursorScreenPoint(), Date.now())
       if (kind === 'move') {
@@ -1378,6 +1472,7 @@ async function start() {
     powerSuspended = true
     clearTimeout(frameTimer)
     frameTimer = null
+    bongo.sensor.stop({ keepStats: true })
     for (const a of company.actors) if (a.drag) company.gesture(a, 'cancel')
   })
   powerMonitor.on?.('resume', () => {
@@ -1407,6 +1502,7 @@ async function start() {
     inputProbe?.stop()
     permWin.clear()
     minis.destroyAll()
+    bongo.destroy()
     claude.close()
     save()
     pets.reconcile([], p)
