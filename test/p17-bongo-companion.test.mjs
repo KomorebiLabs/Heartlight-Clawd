@@ -12,7 +12,7 @@ import {
   clampBongoPosition,
 } from '../src/bongo-window.mjs'
 import { switches, allowed, readBackup } from '../src/preferences.mjs'
-import { bongoTuningFor, BONGO_FREQ_PRESETS } from '../src/bongo-profile.mjs'
+import { BONGO_ACCESSORIES, bongoTuningFor, BONGO_FREQ_PRESETS } from '../src/bongo-profile.mjs'
 import { Company } from '../src/company.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -239,11 +239,10 @@ test('preferences validate Bongo fields and remain backward-compatible with lega
   assert.equal(allowed('bongoScale', 54), false)
   assert.equal(allowed('bongoScale', 141), false)
   assert.equal(allowed('bongoScale', 85.5), false)
-  assert.equal(allowed('bongoAccessory', 'headphones'), true)
-  assert.equal(allowed('bongoAccessory', 'cat-headphones'), true)
-  assert.equal(allowed('bongoAccessory', 'sprout'), true)
-  assert.equal(allowed('bongoAccessory', 'duck'), true)
-  assert.equal(allowed('bongoAccessory', 'none'), true)
+  assert.ok(Object.keys(BONGO_ACCESSORIES).length >= 19)
+  for (const id of Object.keys(BONGO_ACCESSORIES)) {
+    assert.equal(allowed('bongoAccessory', id), true, 'expected valid accessory: ' + id)
+  }
   assert.equal(allowed('bongoAccessory', 'alien'), false)
 
   // Simulate legacy v2.0.0 backup without bongo* fields

@@ -39,7 +39,9 @@
    ctx.hands.setAttribute('transform',(ctx.hands.getAttribute('transform')||'')+motion);
    if(active==='curious'&&t>400&&t<1630&&!ctx.reduceMotion){
     const enter=smooth((t-400)/230)*smooth((1630-t)/230),wave=Math.sin((t-400)*Math.PI*2/330);
-    const index=Math.round(enter*8);ctx.left.innerHTML=ctx.rig.stretchFrames.left[index];
+    const frames=ctx.rig.stretchFrames.left;
+    const index=Math.max(0,Math.min(frames.length-1,Math.round(enter*(frames.length-1))));
+    if(frames[index])ctx.left.innerHTML=frames[index];
     ctx.left.setAttribute('transform',`rotate(${(-37*enter+wave*5*enter).toFixed(2)} 163 76)`);scratch=true;
    }else if(scratch){ctx.left.removeAttribute('transform');api.pose('left','idle');scratch=false;}
    blush.setAttribute('display',active==='shy'?'inline':'none');blush.setAttribute('opacity',String(f*.95));

@@ -66,6 +66,8 @@ let gesture = null
 let dragging = false
 let pressedFade = false
 let clickFadeTimer = null
+let accessoryInitialized = false
+let handGuardTimer = null
 
 function refreshTranslucent() {
   const active =
@@ -353,12 +355,20 @@ function applyState(next) {
   }
 
   const wantAcc = runtime.accessory || 'none'
-  if (controller.getState().accessory.selected !== wantAcc) {
-    controller.restoreAccessory(wantAcc)
+  if (controller.getState().accessory.selected !== wantAcc || !accessoryInitialized) {
+    const changedByUser = accessoryInitialized && controller.getState().accessory.selected !== wantAcc
+    if (typeof controller.setAccessory === 'function') controller.setAccessory(wantAcc)
+    else controller.restoreAccessory(wantAcc)
+    accessoryInitialized = true
+    if (changedByUser) {
+      const line = window.ClawdExtraAccessories?.lineFor?.(wantAcc)
+      if (line) speak(line)
+    }
   }
   if (typeof controller.setReachEnabled === 'function' && !controller.getReachEnabled?.()) {
     controller.setReachEnabled(true)
   }
+  controller.repairHands?.()
 }
 
 // Pointer gestures: drag anywhere on the scene/stats bar, or short-tap body to poke Clawd.
@@ -494,6 +504,7 @@ window.addEventListener('beforeunload', () => {
   hideBubble()
   clearTimeout(clickFadeTimer)
   clearTimeout(statsTimer)
+  clearInterval(handGuardTimer)
   statsGen += 1
   forgetInput()
   controller?.destroy()
@@ -519,6 +530,9 @@ async function boot() {
     reachEnabled: true,
     onAccessoryConfirmed: (line) => speak(line),
   })
+  handGuardTimer = setInterval(() => {
+    if (!disposed && !document.hidden) controller?.repairHands?.()
+  }, 2500)
   applyState(runtime)
   window.desk.act('bongoReady')
 }

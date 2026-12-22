@@ -1,5 +1,41 @@
 // Pure configuration profiles for the independent Bongo Clawd companion:
-// mood modes and state-update frequency presets.
+// accessories, mood modes, and state-update frequency presets.
+
+export const BONGO_ACCESSORY_GROUPS = Object.freeze([
+  Object.freeze({
+    label: '头戴式耳机',
+    items: Object.freeze([
+      ['headphones', '天蓝耳机'],
+      ['cat-headphones', '粉红猫耳耳机'],
+      ['razer-headphones', '雷蛇黑绿耳机'],
+      ['gold-headphones', '复古奶金耳机'],
+      ['lavender-cat', '香芋紫猫耳耳机'],
+      ['mint-cat', '薄荷绿猫耳耳机'],
+    ]),
+  }),
+  Object.freeze({
+    label: '头顶萌物与帽子',
+    items: Object.freeze([
+      ['sprout', '小树苗'],
+      ['duck', '小黄鸭'],
+      ['crown', '像素小皇冠'],
+      ['halo', '天使光环'],
+      ['grad-cap', '学霸博士帽'],
+      ['wizard-hat', '星月魔法帽'],
+      ['santa-hat', '圣诞绒球帽'],
+      ['beret', '法式贝雷帽'],
+      ['party-hat', '派对小尖帽'],
+      ['flower', '头顶小雏菊'],
+      ['cat-ears', '暗夜小猫耳'],
+      ['bow', '元气蝴蝶结'],
+    ]),
+  }),
+])
+
+export const BONGO_ACCESSORIES = Object.freeze({
+  none: '无装饰',
+  ...Object.fromEntries(BONGO_ACCESSORY_GROUPS.flatMap((g) => g.items)),
+})
 
 export const BONGO_MOODS = Object.freeze({
   auto: '随键鼠自动',

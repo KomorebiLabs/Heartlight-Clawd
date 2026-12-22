@@ -27,6 +27,79 @@
     sleepSeconds: 180,
   };
 
+  const origRenderer = modules.renderer;
+  function ensureHandsVisible(ctx) {
+    if (!ctx || ctx.disposed) return;
+    const coolHand = ctx.svg?.querySelector('#cool-hand');
+    const coolOwns =
+      typeof ctx.coolOwnsLeft === 'function' &&
+      ctx.coolOwnsLeft() &&
+      coolHand &&
+      coolHand.getAttribute('display') === 'inline' &&
+      coolHand.innerHTML.trim().length > 0;
+
+    if (!coolOwns) {
+      if (ctx.left) {
+        if (ctx.left.getAttribute('visibility') === 'hidden') ctx.left.removeAttribute('visibility');
+        if (ctx.left.getAttribute('display') === 'none') ctx.left.removeAttribute('display');
+      }
+      if (coolHand && coolHand.getAttribute('display') !== 'none') {
+        coolHand.setAttribute('display', 'none');
+      }
+    }
+
+    if (ctx.right) {
+      if (ctx.right.getAttribute('visibility') === 'hidden') ctx.right.removeAttribute('visibility');
+      if (ctx.right.getAttribute('display') === 'none') ctx.right.removeAttribute('display');
+    }
+
+    // Clear stray rotation if curious click reaction is not active.
+    if (ctx.left && ctx.root?.dataset.reaction !== 'curious' && ctx.left.hasAttribute('transform')) {
+      ctx.left.removeAttribute('transform');
+    }
+
+    // Self-heal empty or malformed hand SVG markup (e.g., interrupted stretch/reach/cool).
+    for (const hand of ['left', 'right']) {
+      const node = ctx[hand];
+      if (!node) continue;
+      const html = node.innerHTML || '';
+      const hasValidPath =
+        html.length > 0 &&
+        !html.includes('undefined') &&
+        !html.includes('NaN') &&
+        /d="M[^"]+"/i.test(html);
+      if (!hasValidPath && ctx.rig?.[hand]?.idle) {
+        node.innerHTML = ctx.rig[hand].idle;
+        if (hand === 'right') node.setAttribute('clip-path', 'url(#far-arm-visible)');
+        if (ctx.root) ctx.root.dataset[hand] = 'idle';
+      }
+    }
+  }
+
+  modules.renderer = function (ctx) {
+    const base = origRenderer(ctx);
+    return {
+      ...base,
+      pose(hand, state) {
+        const safeState = ctx.rig?.[hand]?.[state] ? state : 'idle';
+        const res = base.pose(hand, safeState);
+        ensureHandsVisible(ctx);
+        return res;
+      },
+      tapHand(hand) {
+        ensureHandsVisible(ctx);
+        const res = base.tapHand(hand);
+        ensureHandsVisible(ctx);
+        return res;
+      },
+      renderBody() {
+        const res = base.renderBody();
+        ensureHandsVisible(ctx);
+        return res;
+      },
+    };
+  };
+
   const origBehavior = modules.behavior;
   modules.behavior = function (ctx) {
     const base = origBehavior(ctx);
@@ -348,10 +421,48 @@
         capturedCtx.queueLook?.();
         capturedCtx.queueEgg?.();
       }
+      ensureHandsVisible(capturedCtx);
     }
+
+    const extraAccessories = global.ClawdExtraAccessories?.install(capturedCtx?.svg) || {};
+    let selectedAccessory = ctrl.getState().accessory.selected || 'none';
+
+    function setAccessory(id) {
+      const target = id || 'none';
+      for (const [key, entry] of Object.entries(extraAccessories)) {
+        const show = key === target;
+        entry.nodes.forEach((n) => n.setAttribute('display', show ? 'inline' : 'none'));
+      }
+      if (Object.hasOwn(extraAccessories, target)) {
+        ctrl.restoreAccessory('none');
+        if (capturedCtx?.root) capturedCtx.root.dataset.accessory = target;
+      } else {
+        ctrl.restoreAccessory(target);
+      }
+      selectedAccessory = target;
+      ensureHandsVisible(capturedCtx);
+      return true;
+    }
+
+    const origClearAll = ctrl.clearAll;
+    const origGetState = ctrl.getState;
 
     return {
       ...ctrl,
+      clearAll(opts) {
+        const res = origClearAll(opts);
+        ensureHandsVisible(capturedCtx);
+        return res;
+      },
+      getState() {
+        const st = origGetState();
+        return {
+          ...st,
+          accessory: { ...st.accessory, selected: selectedAccessory },
+        };
+      },
+      setAccessory,
+      repairHands: () => ensureHandsVisible(capturedCtx),
       setTuning,
       getTuning: () => ({ ...(capturedCtx?.tuning || DEFAULT_TUNING) }),
     };

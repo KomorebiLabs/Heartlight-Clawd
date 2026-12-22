@@ -144,6 +144,59 @@ app.whenReady().then(async () => {
   assert.equal(calmAndFade.fadedAfterTap, true)
   assert.equal(calmAndFade.busy, '0')
 
+  // Verify left-hand disappearance self-healing (stray visibility="hidden", empty markup, stray transform)
+  await win.webContents.executeJavaScript(`(() => {
+    const left = document.querySelector('#left-hand');
+    left.setAttribute('visibility', 'hidden');
+    left.setAttribute('transform', 'rotate(-37 163 76)');
+    left.innerHTML = '';
+  })()`)
+  win.webContents.send('bongo-input', { type: 'key', code: 'KeyD', down: true })
+  await sleep(80)
+  const handHealed = await win.webContents.executeJavaScript(`(() => {
+    const left = document.querySelector('#left-hand');
+    return {
+      visibility: left.getAttribute('visibility'),
+      hasTransform: left.hasAttribute('transform'),
+      hasPath: /d="M[^"]+"/i.test(left.innerHTML),
+    };
+  })()`)
+  assert.equal(handHealed.visibility, null)
+  assert.equal(handHealed.hasTransform, false)
+  assert.equal(handHealed.hasPath, true)
+  win.webContents.send('bongo-input', { type: 'key', code: 'KeyD', down: false })
+
+  // Verify extra 3D headphone & voxel hat accessories switch cleanly and exclusively
+  for (const acc of ['razer-headphones', 'lavender-cat', 'crown', 'halo', 'wizard-hat', 'grad-cap', 'bow']) {
+    win.webContents.send('state', {
+      scale: 100,
+      zoom: 1,
+      accessory: acc,
+      mirrored: false,
+      stats: false,
+      clickFade: true,
+      translucent: false,
+      bubbleLines: false,
+      sleepEnabled: false,
+      tuning: { freq: 'gentle', mood: 'calm', busyFx: false, idleEvents: false, sleepEnabled: false, sleepSeconds: 180 },
+      night: false,
+      paused: false,
+      supported: true,
+    })
+    await sleep(40)
+    const accOk = await win.webContents.executeJavaScript(`(() => {
+      const root = document.getElementById('clawd-desktop');
+      const shownExtras = [...document.querySelectorAll('[data-extra-accessory]')].filter(n => n.getAttribute('display') === 'inline').map(n => n.dataset.extraAccessory);
+      const razerShown = document.querySelector('#headphones-front-razer-headphones')?.getAttribute('display') === 'inline';
+      const lavShown = document.querySelector('#cat-headphones-front-lavender-cat')?.getAttribute('display') === 'inline';
+      return { selected: root.dataset.accessory, shownExtras, razerShown, lavShown };
+    })()`)
+    assert.equal(accOk.selected, acc)
+    if (acc === 'razer-headphones') assert.equal(accOk.razerShown, true)
+    else if (acc === 'lavender-cat') assert.equal(accOk.lavShown, true)
+    else assert.deepEqual(accOk.shownExtras, [acc])
+  }
+
   win.webContents.send('bongo-input', { type: 'key', code: 'KeyA', down: false })
   await sleep(160)
   const released = await win.webContents.executeJavaScript(

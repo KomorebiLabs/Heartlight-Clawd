@@ -3,7 +3,7 @@ import { traits } from './temper.mjs'
 import { tools } from './room.mjs'
 import { validJournal } from './journal.mjs'
 import { validReminders } from './care.mjs'
-import { BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
+import { BONGO_ACCESSORIES, BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
 export const switches = [
   'roam',
   'top',
@@ -59,7 +59,7 @@ export function allowed(key, value) {
   if (key === 'inputPerch') return ['claude', 'all', 'off'].includes(value)
   if (key === 'inputPerchAlign') return ['sides', 'right', 'left'].includes(value)
   if (key === 'bongoScale') return Number.isInteger(value) && value >= 55 && value <= 140
-  if (key === 'bongoAccessory') return ['none', 'headphones', 'cat-headphones', 'sprout', 'duck'].includes(value)
+  if (key === 'bongoAccessory') return Object.hasOwn(BONGO_ACCESSORIES, value)
   if (key === 'bongoMood') return Object.hasOwn(BONGO_MOODS, value)
   if (key === 'bongoFreq') return Object.hasOwn(BONGO_FREQS, value)
   if (key === 'restMinutes') return [0, 30, 45, 60, 90].includes(value)

@@ -40,7 +40,7 @@ import { CLAWD_EMOTES, SNEKI_FILE_TITLES } from './emotes.mjs'
 import { ToyWindow } from './toy-window.mjs'
 import { PermissionWindow } from './perm-window.mjs'
 import { MiniSubagentWindows } from './mini-windows.mjs'
-import { BongoWindow, BONGO_ACCESSORIES } from './bongo-window.mjs'
+import { BongoWindow, BONGO_ACCESSORY_GROUPS } from './bongo-window.mjs'
 import { BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
@@ -1011,12 +1011,24 @@ async function action(name, value, source = active()) {
         },
         {
           label: '头部装饰',
-          submenu: Object.entries(BONGO_ACCESSORIES).map(([id, label]) => ({
-            type: 'radio',
-            label,
-            checked: (p.bongoAccessory || 'headphones') === id,
-            click: () => action('setting', ['bongoAccessory', id]),
-          })),
+          submenu: [
+            {
+              type: 'radio',
+              label: '无装饰',
+              checked: (p.bongoAccessory || 'headphones') === 'none',
+              click: () => action('setting', ['bongoAccessory', 'none']),
+            },
+            ...BONGO_ACCESSORY_GROUPS.flatMap((group) => [
+              { type: 'separator' },
+              { label: group.label, enabled: false },
+              ...group.items.map(([id, label]) => ({
+                type: 'radio',
+                label,
+                checked: (p.bongoAccessory || 'headphones') === id,
+                click: () => action('setting', ['bongoAccessory', id]),
+              })),
+            ]),
+          ],
         },
         {
           label: '调整大小',

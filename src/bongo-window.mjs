@@ -1,17 +1,11 @@
 // Independent floating window controller for the optional Bongo Clawd workstation.
 // Destroyed completely (window + input sensor stopped) whenever disabled or hidden.
 import { BongoInputSensor } from './bongo-sensor.mjs'
-import { bongoTuningFor } from './bongo-profile.mjs'
+import { BONGO_ACCESSORIES, BONGO_ACCESSORY_GROUPS, bongoTuningFor } from './bongo-profile.mjs'
 
 export const BONGO_BASE_WIDTH = 352
 export const BONGO_BASE_HEIGHT = 300
-export const BONGO_ACCESSORIES = Object.freeze({
-  none: '无装饰',
-  headphones: '天蓝耳机',
-  'cat-headphones': '粉红猫耳耳机',
-  sprout: '小树苗',
-  duck: '小黄鸭',
-})
+export { BONGO_ACCESSORIES, BONGO_ACCESSORY_GROUPS }
 
 export function bongoDimensions(scalePercent = 85) {
   const pct = Number.isFinite(scalePercent) ? Math.max(55, Math.min(140, Math.round(scalePercent))) : 85
