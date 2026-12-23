@@ -165,6 +165,46 @@ app.whenReady().then(async () => {
   assert.equal(handHealed.hasTransform, false)
   assert.equal(handHealed.hasPath, true)
   win.webContents.send('bongo-input', { type: 'key', code: 'KeyD', down: false })
+  await sleep(160)
+
+  // Verify automatic sunglasses easter egg runs with real coolHandFrames (no TypeError) and recovers left-hand motion if stalled
+  win.webContents.send('state', {
+    scale: 100,
+    zoom: 1,
+    accessory: 'headphones',
+    mirrored: false,
+    stats: false,
+    clickFade: false,
+    translucent: false,
+    bubbleLines: false,
+    sleepEnabled: false,
+    tuning: { freq: 'gentle', mood: 'auto', busyFx: false, idleEvents: true, sleepEnabled: false, sleepSeconds: 180 },
+    night: false,
+    paused: false,
+    supported: true,
+  })
+  await sleep(60)
+  const coolCheck = await win.webContents.executeJavaScript(`(() => {
+    window.bongoController.clearAll();
+    const started = window.bongoController.showSunglasses();
+    const coolHand = document.querySelector('#cool-hand');
+    const st = window.bongoController.getState();
+    const hasCoolMarkup = !!(coolHand && coolHand.getAttribute('display') === 'inline' && coolHand.innerHTML.trim().length > 0);
+    // Simulate a stalled cool phase where #cool-hand lost its markup
+    coolHand.setAttribute('display', 'none');
+    coolHand.innerHTML = '';
+    window.bongoController.press('KeyA');
+    const afterStall = window.bongoController.getState();
+    const leftVis = document.querySelector('#left-hand')?.getAttribute('visibility');
+    window.bongoController.release('KeyA');
+    return { started, coolPhaseBefore: st.cool, hasCoolMarkup, coolAfterHeal: afterStall.cool, leftMoved: afterStall.left !== 'idle', leftVis };
+  })()`)
+  assert.equal(coolCheck.started, true)
+  assert.equal(coolCheck.coolPhaseBefore, 'fetching')
+  assert.equal(coolCheck.hasCoolMarkup, true)
+  assert.equal(coolCheck.coolAfterHeal, 'none')
+  assert.equal(coolCheck.leftMoved, true)
+  assert.equal(coolCheck.leftVis, null)
 
   // Verify extra 3D headphone & voxel hat accessories switch cleanly and exclusively
   for (const acc of ['razer-headphones', 'lavender-cat', 'crown', 'halo', 'wizard-hat', 'grad-cap', 'bow']) {

@@ -31,12 +31,31 @@
   function ensureHandsVisible(ctx) {
     if (!ctx || ctx.disposed) return;
     const coolHand = ctx.svg?.querySelector('#cool-hand');
-    const coolOwns =
-      typeof ctx.coolOwnsLeft === 'function' &&
-      ctx.coolOwnsLeft() &&
-      coolHand &&
+    const claimsCoolLeft = typeof ctx.coolOwnsLeft === 'function' && ctx.coolOwnsLeft();
+    const hasCoolHandMarkup =
+      !!coolHand &&
       coolHand.getAttribute('display') === 'inline' &&
       coolHand.innerHTML.trim().length > 0;
+    const coolStartedAt = ctx._coolLeftStartedAt || 0;
+    if (claimsCoolLeft && !coolStartedAt) ctx._coolLeftStartedAt = performance.now();
+    else if (!claimsCoolLeft) ctx._coolLeftStartedAt = 0;
+
+    // If coolPhase claims left-hand ownership without valid #cool-hand markup, or
+    // has stalled past the 3.05s put-on animation (e.g. backgrounded rAF / error),
+    // abort the stuck cool phase so left-hand typing can never freeze.
+    const coolStalled =
+      claimsCoolLeft &&
+      (!hasCoolHandMarkup || (ctx._coolLeftStartedAt > 0 && performance.now() - ctx._coolLeftStartedAt > 5000));
+    if (coolStalled) {
+      ctx._coolLeftStartedAt = 0;
+      ctx.stopCool?.(false);
+    }
+
+    const coolOwns =
+      !coolStalled &&
+      typeof ctx.coolOwnsLeft === 'function' &&
+      ctx.coolOwnsLeft() &&
+      hasCoolHandMarkup;
 
     if (!coolOwns) {
       if (ctx.left) {

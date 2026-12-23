@@ -19,7 +19,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/catalog.json'), 'utf8'))
 const rig = JSON.parse(fs.readFileSync(path.join(root, 'assets/bongo/rig-data.json'), 'utf8'))
 
-test('VK_KEY_MAP covers all 87 keys from Bongo rig-data.json exactly', () => {
+test('VK_KEY_MAP covers all 87 keys from Bongo rig-data.json and rig includes coolHandFrames', () => {
   const mapped = new Set(VK_KEY_MAP.map(([, code]) => code))
   const rigCodes = new Set(rig.keys.map((k) => k.code))
   assert.equal(VK_KEY_MAP.length, 87)
@@ -27,6 +27,7 @@ test('VK_KEY_MAP covers all 87 keys from Bongo rig-data.json exactly', () => {
   for (const code of rigCodes) {
     assert.ok(mapped.has(code), 'missing key in VK_KEY_MAP: ' + code)
   }
+  assert.ok(Array.isArray(rig.coolHandFrames) && rig.coolHandFrames.length >= 70, 'rig-data.json must include coolHandFrames')
 })
 
 test('BongoKeyStats ignores modifiers, computes 60s rolling KPM, and resets cleanly', () => {

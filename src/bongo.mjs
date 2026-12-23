@@ -530,6 +530,7 @@ async function boot() {
     reachEnabled: true,
     onAccessoryConfirmed: (line) => speak(line),
   })
+  window.bongoController = controller
   handGuardTimer = setInterval(() => {
     if (!disposed && !document.hidden) controller?.repairHands?.()
   }, 2500)
