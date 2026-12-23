@@ -1,11 +1,11 @@
 // Independent floating window controller for the optional Bongo Clawd workstation.
 // Destroyed completely (window + input sensor stopped) whenever disabled or hidden.
 import { BongoInputSensor } from './bongo-sensor.mjs'
-import { BONGO_ACCESSORIES, BONGO_ACCESSORY_GROUPS, bongoTuningFor } from './bongo-profile.mjs'
+import { BONGO_ACCESSORIES, BONGO_ACCESSORY_GROUPS, BONGO_EYEWEAR, bongoTuningFor } from './bongo-profile.mjs'
 
 export const BONGO_BASE_WIDTH = 352
 export const BONGO_BASE_HEIGHT = 300
-export { BONGO_ACCESSORIES, BONGO_ACCESSORY_GROUPS }
+export { BONGO_ACCESSORIES, BONGO_ACCESSORY_GROUPS, BONGO_EYEWEAR }
 
 export function bongoDimensions(scalePercent = 85) {
   const pct = Number.isFinite(scalePercent) ? Math.max(55, Math.min(140, Math.round(scalePercent))) : 85
@@ -136,6 +136,7 @@ export class BongoWindow {
     const accessory = Object.hasOwn(BONGO_ACCESSORIES, prefs.bongoAccessory)
       ? prefs.bongoAccessory
       : 'headphones'
+    const eyewear = Object.hasOwn(BONGO_EYEWEAR, prefs.bongoEyewear) ? prefs.bongoEyewear : 'none'
 
     const tuning = bongoTuningFor({
       freq: prefs.bongoFreq,
@@ -148,6 +149,7 @@ export class BongoWindow {
       scale,
       zoom,
       accessory,
+      eyewear,
       mirrored: !!prefs.bongoMirrored,
       stats: !!prefs.bongoStats,
       clickFade: prefs.bongoClickFade !== false,

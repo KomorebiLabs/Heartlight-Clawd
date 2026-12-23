@@ -40,7 +40,7 @@ import { CLAWD_EMOTES, SNEKI_FILE_TITLES } from './emotes.mjs'
 import { ToyWindow } from './toy-window.mjs'
 import { PermissionWindow } from './perm-window.mjs'
 import { MiniSubagentWindows } from './mini-windows.mjs'
-import { BongoWindow, BONGO_ACCESSORY_GROUPS } from './bongo-window.mjs'
+import { BongoWindow, BONGO_ACCESSORY_GROUPS, BONGO_EYEWEAR } from './bongo-window.mjs'
 import { BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
 import { modes, plans } from './presence.mjs'
 import { coversDisplay, windowReader } from './windows.mjs'
@@ -1029,6 +1029,24 @@ async function action(name, value, source = active()) {
               })),
             ]),
           ],
+        },
+        {
+          label: '眼镜与面饰',
+          submenu: Object.entries(BONGO_EYEWEAR).map(([id, label]) => ({
+            type: 'radio',
+            label,
+            checked: (p.bongoEyewear || 'none') === id,
+            click: () => action('setting', ['bongoEyewear', id]),
+          })),
+        },
+        {
+          label: '🎲 随机搭配穿搭',
+          click: () => {
+            const accPool = BONGO_ACCESSORY_GROUPS.flatMap((g) => g.items.map(([id]) => id))
+            const eyePool = Object.keys(BONGO_EYEWEAR)
+            action('setting', ['bongoAccessory', accPool[Math.floor(Math.random() * accPool.length)]])
+            action('setting', ['bongoEyewear', eyePool[Math.floor(Math.random() * eyePool.length)]])
+          },
         },
         {
           label: '调整大小',

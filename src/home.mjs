@@ -10,6 +10,7 @@ import { modes, plans, statusNames } from './presence.mjs'
 import { toys } from './playground.mjs'
 import { gatherings } from './gatherings.mjs'
 import { hats, menu } from './life.mjs'
+import { BONGO_ACCESSORY_GROUPS, BONGO_ACCESSORIES, BONGO_EYEWEAR } from './bongo-profile.mjs'
 import { runner } from './runner.mjs'
 import { arcade } from './arcade.mjs'
 import { gallery } from './gallery.mjs'
@@ -531,6 +532,10 @@ window.desk.onState((next) => {
     else if (draggingRange !== input && document.activeElement !== input) input.value = v
   })
   all('[data-hat]').forEach((b) => b.classList.toggle('active', b.dataset.hat === p.hat))
+  const curBongoAcc = p.bongoAccessory || 'headphones'
+  const curBongoEye = p.bongoEyewear || 'none'
+  all('[data-wardrobe-acc]').forEach((b) => b.classList.toggle('active', b.dataset.wardrobeAcc === curBongoAcc))
+  all('[data-wardrobe-eye]').forEach((b) => b.classList.toggle('active', b.dataset.wardrobeEye === curBongoEye))
   const hatSub = $('hatTitle')?.querySelector('small')
   if (hatSub) hatSub.textContent = (hats[p.hat] ? '当前：' + hats[p.hat] + ' · ' : '') + '站立发呆时佩戴'
   updateGallery?.(p)
@@ -695,6 +700,99 @@ if (bongoScaleInput) {
   bongoScaleInput.oninput = (e) => {
     if ($('bongoScaleText')) $('bongoScaleText').textContent = e.target.value + '%'
   }
+}
+const bongoAccOrder = Object.keys(BONGO_ACCESSORIES)
+const bongoEyeOrder = Object.keys(BONGO_EYEWEAR)
+all('[data-bongo-step]').forEach((btn) => {
+  btn.onclick = () => {
+    const [key, deltaRaw] = btn.dataset.bongoStep.split(',')
+    const delta = Number(deltaRaw) || 1
+    const order = key === 'bongoEyewear' ? bongoEyeOrder : bongoAccOrder
+    const cur = state?.prefs?.[key] || order[0]
+    const idx = Math.max(0, order.indexOf(cur))
+    const next = order[(idx + delta + order.length) % order.length]
+    act('setting', [key, next])
+  }
+})
+const bongoRandomBtn = $('bongoRandomBtn')
+if (bongoRandomBtn) {
+  bongoRandomBtn.onclick = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const accPool = bongoAccOrder.filter((id) => id !== 'none')
+    const eyePool = bongoEyeOrder
+    const acc = accPool[Math.floor(Math.random() * accPool.length)]
+    const eye = eyePool[Math.floor(Math.random() * eyePool.length)]
+    act('setting', ['bongoAccessory', acc])
+    act('setting', ['bongoEyewear', eye])
+  }
+}
+const bongoWardrobeBody = $('bongoWardrobeBody')
+if (bongoWardrobeBody) {
+  const accIcons = {
+    none: '🚫',
+    headphones: '🎧',
+    'cat-headphones': '🐱',
+    'razer-headphones': '🐍',
+    'gold-headphones': '✨',
+    'lavender-cat': '💜',
+    'mint-cat': '🍃',
+    sprout: '🌱',
+    duck: '🐥',
+    crown: '👑',
+    halo: '😇',
+    'grad-cap': '🎓',
+    'wizard-hat': '🧙',
+    'santa-hat': '🎅',
+    beret: '🎨',
+    'party-hat': '🎉',
+    flower: '🌼',
+    'cat-ears': '🐾',
+    bow: '🎀',
+    'frog-hat': '🐸',
+    'bunny-ears': '🐰',
+    'chef-hat': '👨‍🍳',
+    beanie: '🧶',
+    'straw-hat': '👒',
+    'coffee-cup': '☕',
+  }
+  const eyeIcons = {
+    none: '🚫',
+    'round-gold': '👓',
+    'geek-black': '🤓',
+    shades: '🕶️',
+    'heart-glasses': '💖',
+    'star-glasses': '⭐',
+    'cyber-visor': '⚡',
+    monocle: '🧐',
+    blush: '🩹',
+  }
+  const addSection = (title, entries, attr, settingKey, icons) => {
+    const h = document.createElement('div')
+    h.className = 'wardrobeSectionTitle'
+    h.textContent = title
+    const grid = document.createElement('div')
+    grid.className = 'wardrobeGrid'
+    for (const [id, label] of entries) {
+      const chip = document.createElement('button')
+      chip.type = 'button'
+      chip.className = 'wardrobeChip'
+      chip.dataset[attr] = id
+      chip.textContent = (icons[id] ? icons[id] + ' ' : '') + label
+      chip.onclick = () => act('setting', [settingKey, id])
+      grid.append(chip)
+    }
+    bongoWardrobeBody.append(h, grid)
+  }
+  addSection(
+    '🎧 头戴式耳机',
+    [['none', '无头饰'], ...BONGO_ACCESSORY_GROUPS[0].items],
+    'wardrobeAcc',
+    'bongoAccessory',
+    accIcons,
+  )
+  addSection('🎩 头顶萌物与帽子', BONGO_ACCESSORY_GROUPS[1].items, 'wardrobeAcc', 'bongoAccessory', accIcons)
+  addSection('👓 眼镜与可爱面饰（可与头饰叠戴）', Object.entries(BONGO_EYEWEAR), 'wardrobeEye', 'bongoEyewear', eyeIcons)
 }
 const format = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 function paintRules(rules) {

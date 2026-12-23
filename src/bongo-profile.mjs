@@ -28,6 +28,12 @@ export const BONGO_ACCESSORY_GROUPS = Object.freeze([
       ['flower', '头顶小雏菊'],
       ['cat-ears', '暗夜小猫耳'],
       ['bow', '元气蝴蝶结'],
+      ['frog-hat', '大眼青蛙帽'],
+      ['bunny-ears', '软萌垂耳兔'],
+      ['chef-hat', '澎澎厨师帽'],
+      ['beanie', '暖橘针织帽'],
+      ['straw-hat', '夏日草帽'],
+      ['coffee-cup', '头顶小拿铁'],
     ]),
   }),
 ])
@@ -35,6 +41,18 @@ export const BONGO_ACCESSORY_GROUPS = Object.freeze([
 export const BONGO_ACCESSORIES = Object.freeze({
   none: '无装饰',
   ...Object.fromEntries(BONGO_ACCESSORY_GROUPS.flatMap((g) => g.items)),
+})
+
+export const BONGO_EYEWEAR = Object.freeze({
+  none: '无眼镜',
+  'round-gold': '金丝圆框镜',
+  'geek-black': '复古黑框镜',
+  shades: '酷黑墨镜',
+  'heart-glasses': '粉红爱心镜',
+  'star-glasses': '鎏金星星镜',
+  'cyber-visor': '雷蛇绿目镜',
+  monocle: '复古单片镜',
+  blush: '元气腮红贴',
 })
 
 export const BONGO_MOODS = Object.freeze({

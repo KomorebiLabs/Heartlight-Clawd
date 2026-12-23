@@ -3,7 +3,7 @@ import { traits } from './temper.mjs'
 import { tools } from './room.mjs'
 import { validJournal } from './journal.mjs'
 import { validReminders } from './care.mjs'
-import { BONGO_ACCESSORIES, BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
+import { BONGO_ACCESSORIES, BONGO_EYEWEAR, BONGO_MOODS, BONGO_FREQS } from './bongo-profile.mjs'
 export const switches = [
   'roam',
   'top',
@@ -60,6 +60,7 @@ export function allowed(key, value) {
   if (key === 'inputPerchAlign') return ['sides', 'right', 'left'].includes(value)
   if (key === 'bongoScale') return Number.isInteger(value) && value >= 55 && value <= 140
   if (key === 'bongoAccessory') return Object.hasOwn(BONGO_ACCESSORIES, value)
+  if (key === 'bongoEyewear') return Object.hasOwn(BONGO_EYEWEAR, value)
   if (key === 'bongoMood') return Object.hasOwn(BONGO_MOODS, value)
   if (key === 'bongoFreq') return Object.hasOwn(BONGO_FREQS, value)
   if (key === 'restMinutes') return [0, 30, 45, 60, 90].includes(value)
@@ -101,7 +102,7 @@ export function readBackup(text, catalog) {
   if (!validJournal(home.journal)) throw Error('生活日记格式无效。')
   for (const key of [...Object.keys(ranges), 'initial', 'rooms', 'calendar', 'fullAction'])
     if (!allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
-  for (const key of ['theme', 'careMode', 'careReminders', 'bongoScale', 'bongoAccessory', 'bongoMood', 'bongoFreq'])
+  for (const key of ['theme', 'careMode', 'careReminders', 'bongoScale', 'bongoAccessory', 'bongoEyewear', 'bongoMood', 'bongoFreq'])
     if (home[key] !== undefined && !allowed(key, home[key])) throw Error('存档设置无效 · ' + key)
   for (const a of [home, ...home.companions]) {
     if (

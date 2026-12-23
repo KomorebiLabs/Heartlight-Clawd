@@ -443,8 +443,21 @@
       ensureHandsVisible(capturedCtx);
     }
 
-    const extraAccessories = global.ClawdExtraAccessories?.install(capturedCtx?.svg) || {};
+    const installed = global.ClawdExtraAccessories?.install(capturedCtx?.svg) || {};
+    const extraAccessories = installed.accessories || {};
+    const extraEyewear = installed.eyewear || {};
     let selectedAccessory = ctrl.getState().accessory.selected || 'none';
+    let selectedEyewear = 'none';
+
+    function syncEyewearVisibility() {
+      const host = capturedCtx?.svg?.querySelector('#bongo-eyewear-layer');
+      if (!host) return;
+      const coolActive =
+        (capturedCtx?.coolPhase && capturedCtx.coolPhase !== 'none') ||
+        capturedCtx?.root?.dataset.cool === 'locked';
+      // Hide custom eyewear while automatic/locked sunglasses vignette is showing so glasses never double-stack.
+      host.setAttribute('display', coolActive ? 'none' : 'inline');
+    }
 
     function setAccessory(id) {
       const target = id || 'none';
@@ -463,14 +476,28 @@
       return true;
     }
 
+    function setEyewear(id) {
+      const target = id || 'none';
+      for (const [key, entry] of Object.entries(extraEyewear)) {
+        const show = key === target;
+        entry.nodes.forEach((n) => n.setAttribute('display', show ? 'inline' : 'none'));
+      }
+      selectedEyewear = Object.hasOwn(extraEyewear, target) ? target : 'none';
+      if (capturedCtx?.root) capturedCtx.root.dataset.eyewear = selectedEyewear;
+      syncEyewearVisibility();
+      return true;
+    }
+
     const origClearAll = ctrl.clearAll;
     const origGetState = ctrl.getState;
+    const origSetTuning = setTuning;
 
     return {
       ...ctrl,
       clearAll(opts) {
         const res = origClearAll(opts);
         ensureHandsVisible(capturedCtx);
+        syncEyewearVisibility();
         return res;
       },
       getState() {
@@ -478,11 +505,19 @@
         return {
           ...st,
           accessory: { ...st.accessory, selected: selectedAccessory },
+          eyewear: selectedEyewear,
         };
       },
       setAccessory,
-      repairHands: () => ensureHandsVisible(capturedCtx),
-      setTuning,
+      setEyewear,
+      repairHands: () => {
+        ensureHandsVisible(capturedCtx);
+        syncEyewearVisibility();
+      },
+      setTuning(next) {
+        origSetTuning(next);
+        syncEyewearVisibility();
+      },
       getTuning: () => ({ ...(capturedCtx?.tuning || DEFAULT_TUNING) }),
     };
   };

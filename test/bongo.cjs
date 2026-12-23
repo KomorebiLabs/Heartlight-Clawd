@@ -206,12 +206,21 @@ app.whenReady().then(async () => {
   assert.equal(coolCheck.leftMoved, true)
   assert.equal(coolCheck.leftVis, null)
 
-  // Verify extra 3D headphone & voxel hat accessories switch cleanly and exclusively
-  for (const acc of ['razer-headphones', 'lavender-cat', 'crown', 'halo', 'wizard-hat', 'grad-cap', 'bow']) {
+  // Verify extra 3D headphone, voxel hats, and stacked eyewear switch cleanly and exclusively
+  for (const [acc, eye] of [
+    ['razer-headphones', 'cyber-visor'],
+    ['lavender-cat', 'heart-glasses'],
+    ['frog-hat', 'round-gold'],
+    ['bunny-ears', 'blush'],
+    ['coffee-cup', 'geek-black'],
+    ['grad-cap', 'monocle'],
+    ['bow', 'star-glasses'],
+  ]) {
     win.webContents.send('state', {
       scale: 100,
       zoom: 1,
       accessory: acc,
+      eyewear: eye,
       mirrored: false,
       stats: false,
       clickFade: true,
@@ -227,11 +236,14 @@ app.whenReady().then(async () => {
     const accOk = await win.webContents.executeJavaScript(`(() => {
       const root = document.getElementById('clawd-desktop');
       const shownExtras = [...document.querySelectorAll('[data-extra-accessory]')].filter(n => n.getAttribute('display') === 'inline').map(n => n.dataset.extraAccessory);
+      const shownEyes = [...document.querySelectorAll('[data-extra-eyewear]')].filter(n => n.getAttribute('display') === 'inline').map(n => n.dataset.extraEyewear);
       const razerShown = document.querySelector('#headphones-front-razer-headphones')?.getAttribute('display') === 'inline';
       const lavShown = document.querySelector('#cat-headphones-front-lavender-cat')?.getAttribute('display') === 'inline';
-      return { selected: root.dataset.accessory, shownExtras, razerShown, lavShown };
+      return { selected: root.dataset.accessory, eyewear: root.dataset.eyewear, shownExtras, shownEyes, razerShown, lavShown };
     })()`)
     assert.equal(accOk.selected, acc)
+    assert.equal(accOk.eyewear, eye)
+    assert.deepEqual(accOk.shownEyes, [eye])
     if (acc === 'razer-headphones') assert.equal(accOk.razerShown, true)
     else if (acc === 'lavender-cat') assert.equal(accOk.lavShown, true)
     else assert.deepEqual(accOk.shownExtras, [acc])

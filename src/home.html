@@ -486,33 +486,68 @@
             /><span id="bongoScaleText">85%</span>
           </div>
           <div class="row size">
-            <b>头部装饰</b
-            ><select data-key="bongoAccessory" aria-label="Bongo 头部装饰">
-              <option value="none">无装饰</option>
-              <optgroup label="🎧 头戴式耳机（6 款）">
-                <option value="headphones">天蓝耳机</option>
-                <option value="cat-headphones">粉红猫耳耳机</option>
-                <option value="razer-headphones">雷蛇黑绿耳机</option>
-                <option value="gold-headphones">复古奶金耳机</option>
-                <option value="lavender-cat">香芋紫猫耳耳机</option>
-                <option value="mint-cat">薄荷绿猫耳耳机</option>
-              </optgroup>
-              <optgroup label="🎩 头顶萌物与帽子（12 款）">
-                <option value="sprout">小树苗</option>
-                <option value="duck">小黄鸭</option>
-                <option value="crown">像素小皇冠</option>
-                <option value="halo">天使光环</option>
-                <option value="grad-cap">学霸博士帽</option>
-                <option value="wizard-hat">星月魔法帽</option>
-                <option value="santa-hat">圣诞绒球帽</option>
-                <option value="beret">法式贝雷帽</option>
-                <option value="party-hat">派对小尖帽</option>
-                <option value="flower">头顶小雏菊</option>
-                <option value="cat-ears">暗夜小猫耳</option>
-                <option value="bow">元气蝴蝶结</option>
-              </optgroup>
-            </select>
+            <b>头部装饰</b>
+            <div class="selectStepper">
+              <select data-key="bongoAccessory" aria-label="Bongo 头部装饰">
+                <option value="none">无装饰</option>
+                <optgroup label="🎧 头戴式耳机（6 款）">
+                  <option value="headphones">天蓝耳机</option>
+                  <option value="cat-headphones">粉红猫耳耳机</option>
+                  <option value="razer-headphones">雷蛇黑绿耳机</option>
+                  <option value="gold-headphones">复古奶金耳机</option>
+                  <option value="lavender-cat">香芋紫猫耳耳机</option>
+                  <option value="mint-cat">薄荷绿猫耳耳机</option>
+                </optgroup>
+                <optgroup label="🎩 头顶萌物与帽子（18 款）">
+                  <option value="sprout">小树苗</option>
+                  <option value="duck">小黄鸭</option>
+                  <option value="crown">像素小皇冠</option>
+                  <option value="halo">天使光环</option>
+                  <option value="grad-cap">学霸博士帽</option>
+                  <option value="wizard-hat">星月魔法帽</option>
+                  <option value="santa-hat">圣诞绒球帽</option>
+                  <option value="beret">法式贝雷帽</option>
+                  <option value="party-hat">派对小尖帽</option>
+                  <option value="flower">头顶小雏菊</option>
+                  <option value="cat-ears">暗夜小猫耳</option>
+                  <option value="bow">元气蝴蝶结</option>
+                  <option value="frog-hat">大眼青蛙帽</option>
+                  <option value="bunny-ears">软萌垂耳兔</option>
+                  <option value="chef-hat">澎澎厨师帽</option>
+                  <option value="beanie">暖橘针织帽</option>
+                  <option value="straw-hat">夏日草帽</option>
+                  <option value="coffee-cup">头顶小拿铁</option>
+                </optgroup>
+              </select>
+              <button type="button" class="stepBtn" data-bongo-step="bongoAccessory,-1" title="上一款头饰">‹</button>
+              <button type="button" class="stepBtn" data-bongo-step="bongoAccessory,1" title="下一款头饰">›</button>
+            </div>
           </div>
+          <div class="row size">
+            <b>眼镜与面饰</b>
+            <div class="selectStepper">
+              <select data-key="bongoEyewear" aria-label="Bongo 眼镜与面饰">
+                <option value="none">无眼镜</option>
+                <option value="round-gold">金丝圆框镜</option>
+                <option value="geek-black">复古黑框镜</option>
+                <option value="shades">酷黑墨镜</option>
+                <option value="heart-glasses">粉红爱心镜</option>
+                <option value="star-glasses">鎏金星星镜</option>
+                <option value="cyber-visor">雷蛇绿目镜</option>
+                <option value="monocle">复古单片镜</option>
+                <option value="blush">元气腮红贴</option>
+              </select>
+              <button type="button" class="stepBtn" data-bongo-step="bongoEyewear,-1" title="上一款眼镜">‹</button>
+              <button type="button" class="stepBtn" data-bongo-step="bongoEyewear,1" title="下一款眼镜">›</button>
+            </div>
+          </div>
+          <details id="bongoWardrobe">
+            <summary>
+              <span>✨ 展开可视化穿搭橱窗（24 头饰 · 8 眼镜面饰）</span>
+              <button type="button" id="bongoRandomBtn" title="随机搭配头饰与眼镜">🎲 随机搭配</button>
+            </summary>
+            <div id="bongoWardrobeBody"></div>
+          </details>
           <div class="row size">
             <b>状态模式</b
             ><select data-key="bongoMood" aria-label="Bongo 状态模式">

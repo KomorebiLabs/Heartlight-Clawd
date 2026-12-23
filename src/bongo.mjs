@@ -39,6 +39,7 @@ let runtime = {
   scale: 85,
   zoom: 0.85,
   accessory: 'headphones',
+  eyewear: 'none',
   mirrored: false,
   stats: false,
   bubbleLines: true,
@@ -67,6 +68,7 @@ let dragging = false
 let pressedFade = false
 let clickFadeTimer = null
 let accessoryInitialized = false
+let eyewearInitialized = false
 let handGuardTimer = null
 
 function refreshTranslucent() {
@@ -362,6 +364,16 @@ function applyState(next) {
     accessoryInitialized = true
     if (changedByUser) {
       const line = window.ClawdExtraAccessories?.lineFor?.(wantAcc)
+      if (line) speak(line)
+    }
+  }
+  const wantEye = runtime.eyewear || 'none'
+  if (controller.getState().eyewear !== wantEye || !eyewearInitialized) {
+    const changedByUser = eyewearInitialized && controller.getState().eyewear !== wantEye
+    controller.setEyewear?.(wantEye)
+    eyewearInitialized = true
+    if (changedByUser) {
+      const line = window.ClawdExtraAccessories?.lineFor?.(wantEye)
       if (line) speak(line)
     }
   }

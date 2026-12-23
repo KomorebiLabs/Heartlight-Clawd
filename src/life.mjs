@@ -90,6 +90,7 @@ export const defaults = {
   bongoEnabled: false,
   bongoScale: 85,
   bongoAccessory: 'headphones',
+  bongoEyewear: 'none',
   bongoMood: 'auto',
   bongoFreq: 'gentle',
   bongoBusyFx: true,
